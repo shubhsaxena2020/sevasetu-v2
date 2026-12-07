@@ -30,7 +30,27 @@ url() { # name url file licence role
   else echo "FAIL $1" | tee -a "$DATA/fetch.log"; fi
 }
 
+kg() { # name kaggle-slug licence role [-f file]
+  local name=$1 slug=$2 lic=$3 role=$4; shift 4
+  [ -n "$(ls -A "$RAW/$name" 2>/dev/null)" ] && { echo "skip $name (exists)"; return; }
+  mkdir -p "$RAW/$name"
+  if uvx --quiet --with six kaggle datasets download -d "$slug" -p "$RAW/$name" --unzip "$@" >>"$DATA/fetch.log" 2>&1; then
+    for z in "$RAW/$name"/*.zip; do [ -f "$z" ] && python3 -m zipfile -e "$z" "$RAW/$name" && rm -f "$z"; done
+    record "$name" "https://www.kaggle.com/datasets/$slug" "$lic" "$role"
+  else echo "FAIL $name $*" | tee -a "$DATA/fetch.log"; fi
+}
+
 [ -f "$MAN" ] || : > "$MAN"
+if [ "${1:-tier1}" = "tier2" ]; then
+  [ -s "$HOME/.kaggle/access_token" ] || { echo "no Kaggle token"; exit 1; }
+  kg internships_india jayaantanaath/internship-opportunities-in-india-2025 "MIT (scrape)" "Indian internship postings"
+  kg hackathons_unstop alokgorithm/19000-global-hackathons-devpost-and-unstop "CC-BY-NC-SA-4.0" "Indian hackathon listings"
+  kg upwork_jobs asaniczka/all-jobs-on-upwork-200k-plus "ODC-By (scrape; no redistribution)" "freelance gigs"
+  for f in Teams TeamMemberships Competitions; do
+    kg "meta_kaggle_$f" kaggle/meta-kaggle "Apache-2.0" "team composition + competitions" -f "$f.csv"
+  done
+  echo "--- done"; du -sh "$RAW"; grep -c . "$MAN"; exit 0
+fi
 hf nemotron_personas_in nvidia/Nemotron-Personas-India "CC-BY-4.0" "SevaSim profiles" \
    --include "data/en_IN-00000-of-00011.parquet" "data/en_IN-00001-of-00011.parquet" "README.md"
 url onet31 https://www.onetcenter.org/dl_files/database/db_31_0_text.zip db_31_0_text.zip "CC-BY-4.0" "skill/occupation ontology"
