@@ -10,10 +10,10 @@ from sevasetu.domain.people import AadhaarCheck, Consent, ConsentStatus, Person,
 TODAY = date(2026, 12, 8)
 
 
-def opp(type_=OppType.volunteering, min_age=15, lane=Lane.native, mode=ApplyMode.native):
+def opp(type_=OppType.volunteering, min_age=15, lane=Lane.native, mode=ApplyMode.native, hazardous=False):
     return Opportunity(
         id="o1", type=type_, lane=lane, source=Source(id="native"), title="t",
-        org=Org(id="org1", name="Org"), min_age=min_age, apply=Apply(mode=mode),
+        org=Org(id="org1", name="Org"), min_age=min_age, apply=Apply(mode=mode), hazardous=hazardous,
     )
 
 
@@ -26,11 +26,13 @@ adult = Person(id="adult", dob=date(2004, 1, 1))  # 22
 kid = Person(id="kid", dob=date(2013, 1, 1))  # 13
 
 
-def test_jobs_and_internships_must_be_18_plus():
-    for t in (OppType.job, OppType.internship):
-        with pytest.raises(ValidationError):
-            opp(t, min_age=15)
-        assert opp(t, min_age=18).min_age == 18
+def test_hazardous_work_must_be_18_plus():
+    with pytest.raises(ValidationError):
+        opp(OppType.job, min_age=15, hazardous=True)
+    assert opp(OppType.job, min_age=18, hazardous=True).min_age == 18
+    # non-hazardous jobs and internships may be open to 15+
+    assert opp(OppType.job, min_age=15).min_age == 15
+    assert opp(OppType.internship, min_age=15).min_age == 15
 
 
 def test_min_age_only_15_or_18():
@@ -61,10 +63,13 @@ def test_teen_needs_approved_parent_consent():
     assert can_apply(teen, opp(), TODAY, consent(ConsentStatus.approved)) == (True, "ok")
 
 
-def test_teen_with_consent_still_blocked_from_jobs():
+def test_teen_with_consent_has_normal_access():
     ok = consent(ConsentStatus.approved)
+    for t in OppType:
+        assert can_apply(teen, opp(t), TODAY, ok) == (True, "ok")
+    # only the law (hazardous) or the poster's own 18+ rule can block them
+    assert can_apply(teen, opp(OppType.job, 18, hazardous=True), TODAY, ok) == (False, "age_18_plus")
     assert can_apply(teen, opp(OppType.job, 18), TODAY, ok) == (False, "age_18_plus")
-    assert can_apply(teen, opp(OppType.freelance), TODAY, ok) == (True, "ok")
 
 
 def test_adult_and_under_15():

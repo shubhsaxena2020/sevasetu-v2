@@ -14,9 +14,6 @@ class OppType(StrEnum):
     job = "job"
 
 
-ADULT_ONLY_TYPES = frozenset({OppType.internship, OppType.job})
-
-
 class Lane(StrEnum):
     native = "native"  # posted on our platform; auto-apply allowed
     licensed = "licensed"  # licensed feed; badge + deep link only
@@ -99,7 +96,8 @@ class Opportunity(BaseModel):
     skills: list[str] = []
     location: Location = Location()
     schedule: Schedule = Schedule()
-    min_age: int = 15
+    min_age: int = 15  # the poster's own eligibility rule (15 or 18)
+    hazardous: bool = False  # Child & Adolescent Labour Act: hazardous work is always 18+
     comp: Comp = Comp()
     posted_at: datetime | None = None
     valid_through: datetime | None = None
@@ -114,8 +112,8 @@ class Opportunity(BaseModel):
     def _rules(self) -> "Opportunity":
         if self.min_age not in (15, 18):
             raise ValueError("min_age must be 15 or 18")
-        if self.type in ADULT_ONLY_TYPES and self.min_age != 18:
-            raise ValueError(f"{self.type} opportunities are 18+ only")
+        if self.hazardous and self.min_age != 18:
+            raise ValueError("hazardous work is 18+ only")
         if self.lane != Lane.native and self.apply.mode == ApplyMode.native:
             raise ValueError("only native-lane postings can take native applications")
         return self
