@@ -73,8 +73,15 @@ def test_no_full_aadhaar_and_human_only_decline(db):
     expect_reject(db, lambda: db.execute(text(
         "INSERT INTO consents (id, teen_id, parent_check) VALUES (:c, :p, CAST(:j AS jsonb))"),
         {"c": _id(), "p": pid, "j": json.dumps({"masked_number": "123456789012"})}))
+    for bad in ({"masked_number": "XXXX-XXXX-9012", "note": "1234 5678 9012"}, {"masked_number": "1234-5678-9012"},
+                {"masked_number": "XXXX-9012"}):
+        expect_reject(db, lambda bad=bad: db.execute(text(
+            "INSERT INTO consents (id, teen_id, teen_check) VALUES (:c, :p, CAST(:j AS jsonb))"),
+            {"c": _id(), "p": pid, "j": json.dumps(bad)}))
+    # a sha256 with a long digit run inside it is fine
     db.execute(text("INSERT INTO consents (id, teen_id, parent_check) VALUES (:c, :p, CAST(:j AS jsonb))"),
-               {"c": _id(), "p": pid, "j": json.dumps({"masked_number": "XXXX-XXXX-9012"})})
+               {"c": _id(), "p": pid, "j": json.dumps({"masked_number": "XXXX-XXXX-9012", "dob": "1980-01-01",
+                                                       "payload_hash": "ab" + "123456789012345" + "cd" * 24})})
     oid, aid = seed_opp(db), _id()
     db.execute(text("INSERT INTO applications (id, person_id, opportunity_id, idempotency_key, mode) "
                     "VALUES (:a, :p, :o, :k, 'auto')"), {"a": aid, "p": pid, "o": oid, "k": uuid.uuid4().hex})

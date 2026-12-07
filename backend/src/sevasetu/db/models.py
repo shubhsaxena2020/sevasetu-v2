@@ -212,9 +212,13 @@ class Consent(Base):
     withdrawn_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     __table_args__ = (
         CheckConstraint(_in("status", ConsentStatus), name="status"),
-        # never a full 12-digit Aadhaar anywhere in the JSON
+        # masked number only, and no Aadhaar-shaped 4-4-4 digit run anywhere in the JSON
+        # (hex hashes are excluded so a sha256 can't trip it)
         CheckConstraint(
-            "coalesce(parent_check::text, '') !~ '[0-9]{12}' AND coalesce(teen_check::text, '') !~ '[0-9]{12}'",
+            "(parent_check IS NULL OR parent_check->>'masked_number' ~ '^XXXX-XXXX-[0-9]{4}$') "
+            "AND (teen_check IS NULL OR teen_check->>'masked_number' ~ '^XXXX-XXXX-[0-9]{4}$') "
+            "AND (coalesce(parent_check::text, '') || ' ' || coalesce(teen_check::text, '')) "
+            "!~ '(^|[^0-9a-fA-F])[0-9]{4}[ -]?[0-9]{4}[ -]?[0-9]{4}([^0-9a-fA-F]|$)'",
             name="no_full_aadhaar",
         ),
         Index("ix_consents_teen", "teen_id"),

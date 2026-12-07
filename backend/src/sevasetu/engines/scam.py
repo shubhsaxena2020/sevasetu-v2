@@ -16,7 +16,7 @@ RULES: list[tuple[str, float, re.Pattern]] = [
         r"\b(aadhaa?r|pan)\s*(card\s*)?(number|no\.?|copy|details)|\botp\b|bank (account|details)|upi pin|cvv", re.I)),
     ("chat_app_only_contact", 0.2, re.compile(
         r"(whatsapp|telegram)\s*(only|par|pe|me|on|at)?\s*[:\-]?\s*(\+?91[\s-]?)?\d{10}|contact (only )?(on|via) (whatsapp|telegram)", re.I)),
-    ("earn_per_day_pitch", 0.25, re.compile(
+    ("earn_per_day_pitch", 0.35, re.compile(
         r"earn\s*(upto|up to)?\s*(₹|rs\.?|inr)\s?\d[\d,]*\s*(per|/|a)\s*(day|hour)|work from home.{0,40}(daily|per day) (income|payment)"
         r"|ghar baithe", re.I)),
     ("urgency_pressure", 0.15, re.compile(

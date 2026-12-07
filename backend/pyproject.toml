@@ -11,6 +11,7 @@ dependencies = [
     "ortools>=9.12",
     "pgvector>=0.3.6",
     "psycopg[binary]>=3.2",
+    "pyarrow>=18",
     "pydantic>=2.9",
     "scikit-learn>=1.6",
     "sqlalchemy>=2.0.36",
