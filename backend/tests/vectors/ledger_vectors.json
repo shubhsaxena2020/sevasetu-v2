@@ -1,0 +1,112 @@
+{
+  "note": "Test data only. Byte layouts are documented in backend/src/sevasetu/engines/ledger.py",
+  "chain": [
+    {
+      "seq": 1,
+      "prev_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "entry_hash": "cb20e2f2a9c13fe9dd54cc6ef0bea49febf3a275f91d797cc147e36177b56e0c",
+      "kind": "contribution",
+      "commitment": "985c825e00cc01041420c114567805feb18bb0e4f21c92769f8d6d42a6a30c0d",
+      "ts": "2026-12-08T10:00:00Z"
+    },
+    {
+      "seq": 2,
+      "prev_hash": "cb20e2f2a9c13fe9dd54cc6ef0bea49febf3a275f91d797cc147e36177b56e0c",
+      "entry_hash": "76d3d6820468dd24ff0ab2145dd81ef728b393636a790a3f3107a7099397440f",
+      "kind": "contribution",
+      "commitment": "51b18b7dd8990686d5ac5bb56af1f9d8bcd997c8ff9efef9d1cfe53a7fcabb31",
+      "ts": "2026-12-08T10:01:00Z"
+    },
+    {
+      "seq": 3,
+      "prev_hash": "76d3d6820468dd24ff0ab2145dd81ef728b393636a790a3f3107a7099397440f",
+      "entry_hash": "2b59d2a2b1dfda376c5c00d423e816b1ad99551550298ce30f8f36cb53a8c4d3",
+      "kind": "contribution",
+      "commitment": "fa6f1b550151e82dfa9a945709bb2a0e177debc76b0dc79c032e1a7f676c196d",
+      "ts": "2026-12-08T10:02:00Z"
+    }
+  ],
+  "merkle": {
+    "leaves": [
+      "cb20e2f2a9c13fe9dd54cc6ef0bea49febf3a275f91d797cc147e36177b56e0c",
+      "76d3d6820468dd24ff0ab2145dd81ef728b393636a790a3f3107a7099397440f",
+      "2b59d2a2b1dfda376c5c00d423e816b1ad99551550298ce30f8f36cb53a8c4d3"
+    ],
+    "root": "a94a11e9cfe2d771b690d110a7c146a37361648d49bb59c7a76c46820cb9fd41",
+    "proof_index": 2,
+    "proof": [
+      [
+        "1719896d9673e90f59a9fa1c9487075725ef5b7c14380915f487d95ff59524c8",
+        "R"
+      ],
+      [
+        "af467bea8bd5aeb418289c64f5914e0de076b5e7ce5279ab17b4cd1db7739bfd",
+        "L"
+      ]
+    ]
+  },
+  "credential": {
+    "ed25519_seed_hex": "0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20",
+    "public_key_b64u": "ebVWLo_mVPlAeLES6KmLp5AfhTrmlb7X4OORC60ElmQ",
+    "document": {
+      "@context": [
+        "https://www.w3.org/ns/credentials/v2",
+        "https://purl.imsglobal.org/spec/ob/v3p0/context-3.0.3.json"
+      ],
+      "type": [
+        "VerifiableCredential",
+        "OpenBadgeCredential",
+        "VolunteerHours"
+      ],
+      "issuer": {
+        "id": "did:web:demo.example"
+      },
+      "validFrom": "2026-12-08T10:00:00.000000+00:00",
+      "credentialSubject": {
+        "id": "did:example:aarti",
+        "claims": {
+          "hours": 12,
+          "skill": "first aid",
+          "org": "Demo NGO"
+        }
+      },
+      "claimsHash": "5402126617c41557a77f6a4d72d1df1fc78bb3e2dc1a3c7d8fb580dd226b6cde",
+      "id": "urn:sevasetu:cred:d77ffe1fbdc53f56faeaf26bcc384862",
+      "proof": {
+        "type": "DataIntegrityProof",
+        "cryptosuite": "sevasetu-ed25519-canonical-json-2026",
+        "verificationMethod": "did:web:demo.example#key-1",
+        "proofValue": "S8nHQXQNE8-pcge9XN8kYLDqsIsnuDR360xpPA96mzDmG_-aNWs7O9snVascvaDZiJXMAfwm1GrQAm2utGHhAw"
+      }
+    }
+  },
+  "tampered_chain": {
+    "entries": [
+      {
+        "seq": 1,
+        "prev_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+        "entry_hash": "cb20e2f2a9c13fe9dd54cc6ef0bea49febf3a275f91d797cc147e36177b56e0c",
+        "kind": "contribution",
+        "commitment": "985c825e00cc01041420c114567805feb18bb0e4f21c92769f8d6d42a6a30c0d",
+        "ts": "2026-12-08T10:00:00Z"
+      },
+      {
+        "seq": 2,
+        "prev_hash": "cb20e2f2a9c13fe9dd54cc6ef0bea49febf3a275f91d797cc147e36177b56e0c",
+        "entry_hash": "76d3d6820468dd24ff0ab2145dd81ef728b393636a790a3f3107a7099397440f",
+        "kind": "contribution",
+        "commitment": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "ts": "2026-12-08T10:01:00Z"
+      },
+      {
+        "seq": 3,
+        "prev_hash": "76d3d6820468dd24ff0ab2145dd81ef728b393636a790a3f3107a7099397440f",
+        "entry_hash": "2b59d2a2b1dfda376c5c00d423e816b1ad99551550298ce30f8f36cb53a8c4d3",
+        "kind": "contribution",
+        "commitment": "fa6f1b550151e82dfa9a945709bb2a0e177debc76b0dc79c032e1a7f676c196d",
+        "ts": "2026-12-08T10:02:00Z"
+      }
+    ],
+    "first_bad_seq": 2
+  }
+}
