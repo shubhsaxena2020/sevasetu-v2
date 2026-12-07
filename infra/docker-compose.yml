@@ -1,0 +1,22 @@
+# Dev/staging services. Runs on the InstaBox box (~/sevasetu/infra) and on laptops.
+# Copy infra/.env.example to infra/.env and set a password (never commit .env).
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      POSTGRES_USER: sevasetu
+      POSTGRES_DB: sevasetu
+    ports: ["127.0.0.1:5432:5432"]
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sevasetu"]
+      interval: 5s
+      retries: 20
+  jaeger:
+    image: jaegertracing/all-in-one:1.62.0
+    restart: unless-stopped
+    ports: ["127.0.0.1:16686:16686", "127.0.0.1:4317:4317", "127.0.0.1:4318:4318"]
+volumes:
+  pgdata:
