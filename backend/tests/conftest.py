@@ -1,0 +1,60 @@
+"""Shared fixtures: a miniature copy of every raw dataset (same columns, a few rows)."""
+
+import csv
+import json
+
+import pyarrow as pa
+import pyarrow.parquet as pq
+import pytest
+
+
+def _csv(path, rows):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "w", encoding="utf-8", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=list(rows[0]))
+        w.writeheader()
+        w.writerows(rows)
+
+
+@pytest.fixture(scope="session")
+def raw(tmp_path_factory):
+    r = tmp_path_factory.mktemp("data") / "raw"
+    (r / "naukri_jobs").mkdir(parents=True)
+    with open(r / "naukri_jobs" / "naukri_x.jsonl", "w", encoding="utf-8") as f:
+        for i in range(6):
+            f.write(json.dumps({"title": f"Junior analyst {i}", "companyName": "Acme Analytics", "jdURL": f"https://n/{i}",
+                                "experience": "0-2 Yrs" if i < 5 else "3-5 Yrs", "salary": "3-4 Lacs PA",
+                                "location": "Lucknow, Noida", "tagsAndSkills": "Excel,SQL",
+                                "jobDescription": "<p>Clean data</p>", "createdDate": "2024-12-23 06:51:32"}) + "\n")
+    _csv(r / "hackathons_unstop" / "h.csv", [
+        {"name": f"Hack {i}", "url": f"https://unstop.com/h{i}", "platform": "unstop" if i % 2 else "devpost",
+         "organizer": "Org", "location": "Online", "is_online": "True", "prize_amount_numeric": "100",
+         "prize_currency": "USD", "min_team_size": "1", "max_team_size": "4", "subtype": "hackathon" if i else "quiz",
+         "themes": '["AI", "Web"]', "collected_at": "2026-05-19T18:21:09", "is_synthetic": "False"} for i in range(5)])
+    _csv(r / "coursera" / "coursera_course_2024.csv", [
+        {"title": f"Course {i}", "Organization": "Uni", "Skills": "['Python', 'Data Analysis']" if i else "[]",
+         "Description": "Learn", "Schedule": "10 hours (3 weeks at 3 hours a week)", "URL": f"https://c/{i}"}
+        for i in range(4)])
+    _csv(r / "upwork_jobs" / "all_upwork_jobs_2024.csv", [
+        {"title": f"Logo design {i}", "link": f"https://u/{i}", "published_date": "2024-02-17 09:09:54+00:00",
+         "is_hourly": "False", "hourly_low": "", "hourly_high": "", "budget": "50", "country": ""} for i in range(4)])
+    _csv(r / "internships_india" / "internship-in-lucknow.csv", [
+        {"Date Time": f"2025-09-27 20:12:{i:02d}", "profile": "Graphic Design", "company": "Studio", "Location": "Lucknow",
+         "Stipend": "₹ 5,000 /month", "Duration": "2 Months", "Apply by Date": "16 Oct' 25", "Skills": "Canva, Photoshop",
+         "Perks": "Certificate"} for i in range(8)])
+    _csv(r / "india_salary" / "india_salary_benchmarks_2026_sample.csv", [
+        {"job_title": "Support Associate", "role_family": "customer-support", "seniority": "entry", "city": "Pune",
+         "salary_min_inr": "240000", "salary_max_inr": "300000"} for _ in range(5)])
+    rows = []
+    for i in range(40):
+        rows.append({"uuid": f"{i:032x}", "persona": f"Person {i}, a curious learner", "age": 18 + i % 10,
+                     "sex": "Female", "education_level": "Graduate & above", "education_degree": "B.A.",
+                     "occupation": "No Occupation / Retired / Homemaker" if i % 2 else "Shop Attendant",
+                     "district": "Lucknow", "state": "Uttar Pradesh", "zone": "Rural" if i % 3 else "Urban",
+                     "skills_and_expertise_list": json.dumps(["Canva", "Social media"] if i % 2 else ["Excel"]),
+                     "hobbies_and_interests_list": json.dumps(["Drawing"]), "first_language": "Hindi",
+                     "second_language": "-"})
+    d = r / "nemotron_personas_in" / "data"
+    d.mkdir(parents=True)
+    pq.write_table(pa.Table.from_pylist(rows), d / "en_IN-00000-of-00011.parquet")
+    return str(r)
