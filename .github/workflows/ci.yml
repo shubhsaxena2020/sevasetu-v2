@@ -4,8 +4,19 @@ jobs:
   backend:
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: backend } }
+    services:
+      db:
+        image: pgvector/pgvector:pg16
+        env: { POSTGRES_USER: sevasetu, POSTGRES_PASSWORD: ci-only, POSTGRES_DB: sevasetu }
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U sevasetu" --health-interval 5s --health-retries 20
+    env:
+      DATABASE_URL: postgresql+psycopg://sevasetu:ci-only@127.0.0.1:5432/sevasetu
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
       - run: uv sync --python 3.13
+      - run: uv run alembic upgrade head
       - run: uv run pytest -q
+      - run: uv run alembic downgrade base && uv run alembic upgrade head

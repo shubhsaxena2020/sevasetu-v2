@@ -25,6 +25,7 @@ from sqlalchemy import (
     func,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, TSVECTOR
+from sqlalchemy.dialects.postgresql.base import ischema_names
 from sqlalchemy.orm import Mapped, mapped_column
 
 from sevasetu.domain.application import Actor, State
@@ -33,6 +34,8 @@ from sevasetu.domain.people import ConsentStatus, FactKind, FactSource
 from sevasetu.domain.records import LedgerKind
 
 from .base import EMBED_DIM, Base
+
+ischema_names["vector"] = Vector  # so reflection/autogenerate recognise pgvector columns
 
 
 def _in(col: str, enum) -> str:
