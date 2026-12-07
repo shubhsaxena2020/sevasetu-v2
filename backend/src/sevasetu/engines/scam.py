@@ -7,6 +7,7 @@ these rules stay as the explainable floor.
 import re
 
 from sevasetu.domain.opportunity import Opportunity, Trust
+from sevasetu.engines.guard import scan_text
 
 RULES: list[tuple[str, float, re.Pattern]] = [
     ("asks_for_fee", 0.45, re.compile(
@@ -37,6 +38,9 @@ def assess(opp: Opportunity, benchmark_p50_inr_month: float | None = None) -> Tr
     if not opp.org.verified and FREE_MAIL.search(text):
         score -= 0.15
         reasons.append("free_mail_company")
+    if scan_text(text, source="posting").hostile:  # instructions aimed at our agents, not at people
+        score -= 0.6  # below MIN_TRUST on its own: hidden from feeds, and policy skips it by rule too
+        reasons.append("prompt_injection")
     pay = opp.comp.max or opp.comp.min
     if benchmark_p50_inr_month and pay and opp.comp.period in (None, "month") and pay > 5 * benchmark_p50_inr_month:
         score -= 0.3 * soften

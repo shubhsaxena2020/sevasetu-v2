@@ -90,7 +90,7 @@ def build(raw: str, n_people: int = 2000, seed: int = 7, sizes: dict | None = No
     labels = {
         "scam_ids": scam_ids + ["demo-scam"],
         "demo": {"aarti": demo.AARTI, "gig": demo.GIG, "hidden_text_applicant": demo.HIDDEN_TEXT_APPLICANT,
-                 "drive": "demo-drive", "react_trap": "demo-react", "scam": "demo-scam",
+                 "drive": "demo-drive", "react_trap": "demo-react", "scam": "demo-scam", "injection": demo.INJECT,
                  "hack_copies": ["demo-hack", "demo-hack-unstop", "demo-hack-devpost"], "hack_clusters": demo_cluster},
         "benchmarks_inr_month": bench,
         "counts": {"opportunities": len(opps), "people": len(people), "teens": sum(p.consent is not None for p in people),

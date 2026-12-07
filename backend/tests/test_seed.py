@@ -143,3 +143,11 @@ def test_sim_world_grounded_in_seed(bundle):
     teen_idx = [i for i, p in enumerate(bundle.people) if p.consent is not None]
     assert all(w.age[i] < 18 for i in teen_idx)
     assert isinstance(date.today(), date)
+
+
+def test_injected_posting_is_marked_and_kept_out_of_the_agent(bundle):
+    o = next(o for o in bundle.opps if o.id == demo.INJECT)
+    assert "prompt_injection" in o.trust.reasons and o.trust.score < 0.5
+    assert bundle.labels["demo"]["injection"] == demo.INJECT
+    clean = [o for o in bundle.opps if "prompt_injection" in o.trust.reasons and o.id != demo.INJECT]
+    assert not clean, [(o.id, o.title) for o in clean[:5]]  # no seeded real posting trips the guard

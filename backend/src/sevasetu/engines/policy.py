@@ -13,7 +13,7 @@ from sevasetu.domain.eligibility import can_apply
 from sevasetu.domain.opportunity import Lane, Opportunity
 from sevasetu.domain.people import Consent, Mandate, Person
 
-POLICY_VERSION = "policy-1"
+POLICY_VERSION = "policy-2"
 MIN_TRUST = 0.5
 
 
@@ -71,6 +71,8 @@ def check(
         return skip("type_not_in_mandate")
     if o.org.id in mandate.excluded_orgs:
         return skip("org_excluded")
+    if "prompt_injection" in o.trust.reasons:
+        return skip("posting_injection")
     if o.trust.score < MIN_TRUST:
         return skip(f"low_trust_{o.trust.score:.2f}")
     if o.valid_through and o.valid_through <= now:
