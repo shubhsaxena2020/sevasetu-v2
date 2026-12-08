@@ -13,7 +13,7 @@ from sevasetu.domain.application import COACH_STATES, Actor, Application, State,
 from sevasetu.domain.eligibility import can_apply
 from sevasetu.domain.project import window_open
 from sevasetu.engines.policy import MIN_TRUST
-from sevasetu.services import fill_if_full, move, new_application
+from sevasetu.services import move, new_application
 
 from .. import convert
 from ..deps import DB, Caller, log_event, need
@@ -70,7 +70,7 @@ def apply(body: ApplyIn, db: DB, caller: Caller) -> dict:
     if "prompt_injection" in opp.trust.reasons or opp.trust.score < MIN_TRUST:
         raise HTTPException(409, {"error": "posting_hidden", "reasons": opp.trust.reasons})
     if not window_open(orow.window_status, orow.valid_through, clock.now()):
-        raise HTTPException(409, {"error": "window_closed", "closes_at": orow.valid_through.isoformat() if orow.valid_through else None,
+        raise HTTPException(409, {"error": "window_closed", "closes_at": orow.valid_through,
                                   "message": "applications for this project have closed"})
     key = idempotency_key(p.id, opp.id, None)
     existing = db.scalars(select(m.Application).where(m.Application.idempotency_key == key)).first()
@@ -111,13 +111,7 @@ class MoveIn(BaseModel):
 def applicant_move(app_id: str, body: MoveIn, db: DB, caller: Caller) -> dict:
     """The applicant's own moves: approve or skip an agent pick, withdraw, accept or refuse an offer."""
     p, row, app = _own(db, caller, app_id, "move")
-    opp = db.get(m.Opportunity, row.opportunity_id)
-    if body.to == State.accepted and opp.window_status == "filled":
-        raise HTTPException(409, {"error": "project_filled", "message": "every place on this project is taken"})
     move(db, row, app, body.to, Actor.applicant, body.reason, person=p)
-    if body.to == State.accepted:
-        db.flush()
-        fill_if_full(db, opp)
     db.commit()
     return view(row)
 

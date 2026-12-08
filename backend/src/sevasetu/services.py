@@ -1,6 +1,6 @@
 """DB-side helpers shared by routes and agents: moving an application through its state machine."""
 
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from sevasetu import clock
@@ -64,34 +64,3 @@ def close_due(db: Session, org_id: str | None = None) -> list[dict]:
     if org_id:
         q = q.where(m.Opportunity.org_id == org_id)
     return [close_window(db, o) for o in db.scalars(q).all()]
-
-
-POOLED = (State.submitted, State.viewed, State.held, State.shortlisted, State.advanced)
-
-
-def fill(db: Session, opp: m.Opportunity, why: str = "project_filled") -> dict:
-    """Stop hiring: everyone not hired is closed (their coach opens) and unsent drafts are skipped."""
-    from sevasetu.api.convert import load_application
-
-    if opp.window_status == "open":
-        close_window(db, opp, why)
-    opp.window_status = "filled"
-    rows = db.scalars(select(m.Application).where(m.Application.opportunity_id == opp.id,
-                                                  m.Application.state.in_([s.value for s in POOLED]))).all()
-    for row in rows:
-        _, app = load_application(db, row.id)
-        move(db, row, app, State.closed, Actor.system, why, person=db.get(m.Person, row.person_id))
-    log_event(db, "system", "project.filled", opp.id, payload={"why": why, "closed": len(rows)})
-    return {"opportunity_id": opp.id, "status": "filled", "closed": len(rows)}
-
-
-def accepted_count(db: Session, opp_id: str) -> int:
-    return db.scalar(select(func.count()).select_from(m.Application)
-                     .where(m.Application.opportunity_id == opp_id, m.Application.state == State.accepted.value)) or 0
-
-
-def fill_if_full(db: Session, opp: m.Opportunity) -> dict | None:
-    """Fill the project once the accepted volunteers reach its slots."""
-    if opp.window_status == "filled" or not opp.slots or accepted_count(db, opp.id) < opp.slots:
-        return None
-    return fill(db, opp)
