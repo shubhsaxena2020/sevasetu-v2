@@ -91,7 +91,7 @@ Trust layer (cross-cutting, show it, it wins the responsible-AI criterion):
 - **Proof layer:** an organiser confirms a contribution, a signed credential is issued (Ed25519, Open Badges 3.0-shaped, "self-validated", never "certified"), and an entry is added to a hash-chained ledger. A **tamper test** shows exactly which entry breaks.
 - **Public verifier:** `https://volunteer-verify.vercel.app` checks a credential entirely in the browser. The credential travels in the URL fragment (`#c=...`), so nothing is sent to any server. The backend returns this link as `public_verify_url` when a credential is issued.
 - **Teen consent:** a parent approves through a one-time link with an Aadhaar Secure QR check for parent and child. Only the masked number (`XXXX-XXXX-1234`) is ever stored or shown. Use **test QR** data in the demo and label it as test data.
-- **Data protection:** identity (name, email, phone, photo, college) is kept apart from what rankers see; events about under-18s never enter model training.
+- **Data protection:** identity (name, email, phone, college) is kept apart from what rankers see, encrypted with a per-person key: `GET/PUT /me/identity`. `POST /me/erase` with `{"confirm": "ERASE"}` destroys that key (crypto-shredding); after it `GET /me/identity` returns `{"erased": true}`. Events about under-18s never enter model training.
 
 ---
 

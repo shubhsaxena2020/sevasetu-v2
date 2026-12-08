@@ -12,6 +12,7 @@ from sevasetu import clock
 from sevasetu.db import models as m
 from sevasetu.domain.eligibility import age_on, tier
 from sevasetu.domain.people import FactKind, Mandate
+from sevasetu.engines import vault
 from sevasetu.engines.guard import scan_text
 
 from .. import convert
@@ -95,3 +96,50 @@ def set_mandate(body: MandateIn, db: DB, caller: Caller) -> dict:
     log_event(db, "applicant", "mandate.set", f"{p.id}#{v}", p, {"version": v})
     db.commit()
     return md.model_dump(mode="json")
+
+
+# --- identity vault: name and contact, encrypted per person, erasable by destroying the key ---------
+
+
+class IdentityIn(BaseModel):
+    name: str | None = Field(None, max_length=120)
+    email: str | None = Field(None, max_length=200)
+    phone: str | None = Field(None, max_length=20)
+    college: str | None = Field(None, max_length=200)
+
+
+@router.get("/identity")
+def get_identity(db: DB, caller: Caller) -> dict:
+    p = _me(db, caller)
+    if vault.shredded(db, p.id):
+        return {"erased": True, "fields": {}}
+    return {"erased": False, "fields": vault.read(db, p.id)}
+
+
+@router.put("/identity")
+def put_identity(body: IdentityIn, db: DB, caller: Caller) -> dict:
+    p = _me(db, caller)
+    try:
+        on_file = vault.put(db, p.id, body.model_dump())
+    except ValueError as e:
+        raise HTTPException(409, {"error": "erased", "message": "this account's personal data was erased"}) from e
+    log_event(db, "applicant", "identity.updated", p.id, p, {"fields": on_file})  # field names only, never values
+    db.commit()
+    return {"on_file": on_file}
+
+
+class EraseIn(BaseModel):
+    confirm: str
+
+
+@router.post("/erase")
+def erase(body: EraseIn, db: DB, caller: Caller) -> dict:
+    """Crypto-shredding: destroy this person's data key. Their name and contact become unreadable for good.
+    Ledger entries hold only hashes, so the chain stays valid and reveals nothing."""
+    p = _me(db, caller)
+    if body.confirm != "ERASE":
+        raise HTTPException(422, "type ERASE to confirm")
+    vault.shred(db, p.id)
+    log_event(db, "applicant", "identity.erased", p.id, p)
+    db.commit()
+    return {"erased": True, "at": clock.now()}

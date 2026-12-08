@@ -186,9 +186,11 @@ Notes on these numbers:
   traffic.
 - **The approved Gate Room model is not served.** Approving a candidate records the decision (model card
   status and a ledger entry); the ranker that scores applicants is the deterministic one (`ranker-det-1`).
-- **Erasure is designed, not shipped.** The schema has a per-person key table and an encrypted identity
-  vault, and the consent commitment uses a per-record salt, but no endpoint encrypts into or shreds the
-  vault yet. Credential claims are stored in the credentials table in the clear.
+- **Erasure covers identity, not everything.** Name, email, phone and college go into an identity vault
+  encrypted with a per-person key (`engines/vault.py`, `PUT /me/identity`); `POST /me/erase` destroys that
+  key, so the vault row can never be read again and the ledger stays valid. Facts, applications and
+  credential claims are not encrypted by that key: credential claims are stored in the credentials table in
+  the clear. The demo seed has no vault rows until a person saves their identity.
 - **Poster decisions are not in the hash chain.** They are kept in the append-only event log and
   reviewer-action rows. The ledger's `decision` kind is used for model approvals.
 - **Parent payout for paid gigs** is stated in the consent text, but there is no payment flow.

@@ -168,12 +168,15 @@ flowchart TB
   `minor = true`. `sim/world.training_sessions` and `learning/data.load_training` drop under-18 sessions
   before any model is trained (DPDP Act s.9(3)). This is enforced in the simulator-backed loop; there is no
   production training pipeline.
-- **Crypto-shredding (design, partly built).** The ledger stores only commitments. The consent commitment is
+- **Crypto-shredding (built for identity).** The ledger stores only commitments. The consent commitment is
   `sha256(salt || canonical(payload))` with the salt stored beside the personal data, so deleting that data
-  makes the commitment unlinkable without breaking the chain. The `person_keys` and `identity_vault` tables
-  exist, but no code path yet writes encrypted vault rows or shreds a key. Credential claims are stored in
-  clear in `credentials`, and the credential ledger commitment is an unsalted hash of the credential id and
-  claims hash.
+  makes the commitment unlinkable without breaking the chain. Name, email, phone and college live in
+  `identity_vault`, encrypted (AES-GCM) with a per-person data key that is itself wrapped by a master key
+  derived from `SEVASETU_SECRET` (`engines/vault.py`). `POST /me/erase` destroys the wrapped key
+  (`person_keys.wrapped_key = NULL`, `shredded_at` set), so the ciphertext left behind is unreadable for good;
+  a test checks this and that the ledger still verifies. Not covered by the key: facts, applications and
+  credential claims (stored in clear in `credentials`; the credential ledger commitment is an unsalted hash of
+  the credential id and claims hash).
 - **Aadhaar.** Verification returns only the masked number (`XXXX-XXXX-1234`), date of birth, signature
   result, a `test_data` flag and a hash of the payload. The full 12 digits exist only in the QR the person
   scans. In this repository the signing key is our own test key (`engines/aadhaar.py`).

@@ -279,3 +279,30 @@ def test_me_survives_a_pending_consent_and_accepts_test_tld_email(world):
     assert me.status_code == 200, me.text
     assert me.json()["consent"]["status"] == "pending" and not me.json()["can_apply"]
     assert c.post("/consents", json={"parent_email": "not-an-email"}, headers=h).status_code == 422
+
+
+def test_identity_is_encrypted_and_erase_shreds_it_for_good(world):
+    b, c, app = world
+    p = next(x for x in b.people if x.consent is None and x.person.id != demo.HIDDEN_TEXT_APPLICANT)
+    h = tok(c, p.person.id)
+    r = c.put("/me/identity", json={"name": "Test Person", "phone": "9876543210"}, headers=h)
+    assert r.status_code == 200 and r.json()["on_file"] == ["name", "phone"]
+    assert c.get("/me/identity", headers=h).json() == {"erased": False, "fields": {"name": "Test Person", "phone": "9876543210"}}
+
+    with app.state.sessionmaker() as db:  # stored as ciphertext: the plain values are nowhere in the row
+        row = db.get(m.IdentityVault, p.person.id)
+        assert b"Test Person" not in row.ciphertext and b"9876543210" not in row.ciphertext
+        events = db.scalars(select(m.EventRow).where(m.EventRow.subject_id == p.person.id,
+                                                     m.EventRow.kind == "identity.updated")).all()
+        assert events and "Test Person" not in str(events[0].payload)  # the log names fields, never values
+
+    assert c.post("/me/erase", json={"confirm": "yes"}, headers=h).status_code == 422
+    assert c.post("/me/erase", json={"confirm": "ERASE"}, headers=h).json()["erased"] is True
+    assert c.get("/me/identity", headers=h).json() == {"erased": True, "fields": {}}
+    assert c.put("/me/identity", json={"name": "Again"}, headers=h).status_code == 409
+
+    with app.state.sessionmaker() as db:  # the key is gone, so the ciphertext left behind is unreadable
+        key = db.get(m.PersonKey, p.person.id)
+        assert key.wrapped_key is None and key.shredded_at is not None
+        assert db.get(m.IdentityVault, p.person.id) is not None
+    assert c.get("/ledger/verify").json()["ok"]  # the hash chain is untouched by erasure
