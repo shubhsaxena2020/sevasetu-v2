@@ -85,6 +85,7 @@ export default function Feed() {
         </button>
       </div>
 
+      <HiddenByScamShield q={applied} types={types} remote={remote} epoch={epoch} />
       {res.error ? (
         <ErrorBox error={res.error} onRetry={res.reload} />
       ) : !res.data || (rows.length === 0 && res.loading) ? (
@@ -110,7 +111,6 @@ export default function Feed() {
           )}
         </>
       )}
-      <HiddenByScamShield q={applied} types={types} remote={remote} epoch={epoch} />
     </>
   );
 }
@@ -124,7 +124,7 @@ function HiddenByScamShield({ q, types, remote, epoch }: { q: string; types: Opp
   const d = res.data;
   if (!d || d.total === 0) return null;
   return (
-    <details className="group mt-10 rounded-xl border border-danger/40 bg-danger-soft/40 p-4">
+    <details className="group mb-6 rounded-xl border border-danger/40 bg-danger-soft/40 p-4">
       <summary className="flex cursor-pointer list-none items-center gap-2 font-bold text-danger">
         <ShieldAlert className="size-5" /> Hidden by Scam Shield ({d.total})
         <ChevronDown className="ml-auto size-4 transition-transform group-open:rotate-180" />
