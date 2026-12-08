@@ -73,6 +73,7 @@ def extract(llm: LLM | None, rubric: Rubric, facts: list[Fact]) -> tuple[list[Ev
     """Returns (evidence, meta). meta says which path ran and why, for the X-ray view."""
     if llm is None:
         return det.extract(rubric, facts), {"path": "deterministic", "reason": "no_llm"}
+    facts = det.usable(rubric, facts)  # stuffing guard first: echoes of the posting never reach the model
     criteria = "\n".join(f"- {c.id} ({c.kind.value}): {c.text}" for c in rubric.criteria)
     lines = "\n".join(f"{f.id}: {f.value}" for f in facts)
     try:

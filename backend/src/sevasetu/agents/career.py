@@ -1,6 +1,6 @@
 """Career Agent: one pass over the open postings under the person's mandate.
 
-retrieve (mandate types, open) -> fit (skill-family cosine) -> policy engine (plain code, every
+retrieve (mandate types, open) -> fit (skill overlap + family cosine, engines/fit.py) -> policy engine (plain code, every
 skip has a reason) -> budget (greedy + exploration with logged propensity) -> act:
 apply (native lane) / ask for approval / prepare a pack for external postings.
 Every step is written to agent_steps so the X-ray view can replay the run.
@@ -9,7 +9,6 @@ Every step is written to agent_steps so the X-ray view can replay the run.
 import uuid
 from datetime import timedelta
 
-import numpy as np
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
@@ -18,10 +17,14 @@ from sevasetu.api import convert
 from sevasetu.db import models as m
 from sevasetu.domain.application import Actor, Application, State, idempotency_key
 from sevasetu.engines import policy
+from sevasetu.engines.fit import fit as fit_score
 from sevasetu.services import move, new_application
-from sevasetu.taxonomy import vector
 
 PROFILE_KINDS = {"skill", "project", "experience", "credential"}
+POOL_SIZE = 26
+# What the person stands to gain from one outcome: a paid role is worth more than a one-off drive, so
+# it is the high-stakes kind (and a hackathon, which commits a team) that asks for a click when the mandate sets approval_above.
+VALUE = {"job": 2.0, "internship": 1.6, "freelance": 1.4, "hackathon": 1.2}
 
 
 class NoMandate(Exception):
@@ -46,7 +49,7 @@ def _counters(db: Session, person_id: str) -> policy.Counters:
     return c
 
 
-def run(db: Session, person_row: m.Person, pool_size: int = 50, seed: int = 0) -> dict:
+def run(db: Session, person_row: m.Person, pool_size: int = POOL_SIZE, seed: int = 0) -> dict:
     now, today = clock.now(), clock.today()
     mandate = convert.latest_mandate(db, person_row.id)
     if mandate is None:
@@ -62,7 +65,6 @@ def run(db: Session, person_row: m.Person, pool_size: int = 50, seed: int = 0) -
 
     facts = db.scalars(select(m.Fact).where(m.Fact.person_id == person_row.id)).all()
     profile = [f.value for f in facts if f.kind in PROFILE_KINDS]
-    uvec = vector(profile)
     step("plan", "mandate", version=mandate.version, types=mandate.types, min_fit=mandate.min_fit,
          caps={"daily": mandate.cap_daily, "weekly": mandate.cap_weekly, "per_org": mandate.cap_per_org})
 
@@ -79,20 +81,31 @@ def run(db: Session, person_row: m.Person, pool_size: int = 50, seed: int = 0) -
     for o, org in rows:
         if o.id in applied_ids:
             continue
-        fit = float(np.dot(uvec, vector(list(o.skills or []) + [o.title])))
-        scored.append((fit, o.id, o, org))
-    scored.sort(key=lambda t: (-t[0], t[1]))
-    top = scored[:pool_size]
+        scored.append((fit_score(profile, list(o.skills or []), o.title), o.id, o, org))
+    # native copy first among equals: the other copies of one posting collapse into it (one stays visible
+    # as the skip when she already applied to that posting)
+    scored.sort(key=lambda t: (-t[0], t[2].lane != "native", t[1]))
+    top, rep, copies = [], {}, {}
+    for t in scored:
+        cluster = t[2].dedup_cluster_id or t[2].id
+        if cluster not in rep:
+            rep[cluster] = t[1]
+            top.append(t)
+        else:
+            copies.setdefault(rep[cluster], []).append(t[1])
+        if len(top) >= pool_size:
+            break
     step("tool", "retrieve", considered=len(rows), already_applied=len(applied_ids), shortlisted_for_policy=len(top),
-         fit="cosine of skill-family vectors (profile vs posting skills+title)")
+         copies_collapsed=sum(len(v) for v in copies.values()), collapsed_into=copies,
+         fit="0.4 x skill-family cosine + 0.6 x skill-level overlap (profile vs posting skills)")
 
     cands = []
     for fit, _, o, org in top:
         dom = convert.opp(o, org)
-        cluster = o.dedup_cluster_id or o.id
         # prior until the learning loop has enough data; shown as an estimate everywhere
         cands.append(policy.Candidate(dom, fit=round(fit, 3), p_response=round(0.15 + 0.5 * fit, 3),
-                                      duplicate=cluster in applied_clusters))
+                                      value=VALUE.get(o.type, 1.0),
+                                      duplicate=(o.dedup_cluster_id or o.id) in applied_clusters))
     digest = policy.run(person, consent, mandate, cands, _counters(db, person_row.id), today, now, seed=seed)
     by_id = {c.opp.id: c for c in cands}
     for d in digest["applied"] + digest["needs_approval"] + digest["ready_pack"] + digest["skipped"]:

@@ -13,7 +13,7 @@ from sqlalchemy import delete, func, select
 from sevasetu.db import models as m
 from sevasetu.domain.application import Actor, State
 from sevasetu.domain.ranking import Criterion
-from sevasetu.engines import llm_evidence, ranker
+from sevasetu.engines import calibration, fairness, llm_evidence, ranker
 from sevasetu.engines.guard import scan_text
 from sevasetu.services import move
 
@@ -89,7 +89,7 @@ def rank(opp_id: str, request: Request, db: DB, caller: Caller) -> dict:
         ev, meta = llm_evidence.extract(llm, rubric, facts)
         paths[meta["path"]] = paths.get(meta["path"], 0) + 1
         cands.append(ranker.Candidate(a.id, ev, _flags(a.docs or {})))
-    results = ranker.rank_pool(rubric, cands, prompt_hash=llm_evidence.EVIDENCE_PROMPT.hash if paths.get("llm") else None)
+    results = ranker.rank_pool(rubric, cands, calibration.default(), prompt_hash=llm_evidence.EVIDENCE_PROMPT.hash if paths.get("llm") else None)
     db.execute(delete(m.RankResultRow).where(m.RankResultRow.application_id.in_([a.id for a in pool.values()]),
                                              m.RankResultRow.rubric_version == rubric.version))
     for r in results:
@@ -121,6 +121,30 @@ def ranking(opp_id: str, db: DB, caller: Caller) -> dict:
         body["state"] = next(a.state for a in pool.values() if a.id == r.application_id)
         out.append(body)
     return {"opportunity_id": o.id, "rubric_version": rubric.version, "results": out}
+
+
+@router.post("/{opp_id}/probe/name-swap")
+def probe_name_swap(opp_id: str, db: DB, caller: Caller) -> dict:
+    """Fairness probe: swap name, gender and college across the pool and rank again with (1) our blind
+    ranker, which must not move, and (2) a labelled naive baseline that leaks them, which does. Read-only."""
+    o = _owned(db, caller, opp_id)
+    rubric = convert.latest_rubric(db, o.id)
+    if rubric is None:
+        raise HTTPException(409, "set a rubric first")
+    pool = _pool(db, o.id, rubric.version)
+    if len(pool) < 2:
+        raise HTTPException(409, "the probe needs at least two applicants")
+    cands = []
+    for a in pool.values():
+        ids = (a.docs or {}).get("fact_ids", [])
+        facts = [convert.fact(f) for f in db.scalars(select(m.Fact).where(m.Fact.id.in_(ids))).all()]
+        ev, _ = llm_evidence.extract(None, rubric, facts)  # deterministic path: the probe must repeat exactly
+        cands.append(ranker.Candidate(a.id, ev))
+    out = fairness.name_swap(rubric, cands, calibration.default())
+    log_event(db, "system", "probe.name_swap", o.id, payload={"n": out["n"], "blind_max": out["blind"]["max_rank_delta"],
+                                                              "naive_max": out["naive_baseline"]["max_rank_delta"]})
+    db.commit()
+    return {"opportunity_id": o.id, "rubric_version": rubric.version, **out}
 
 
 ACTION_TO_STATE = {"view": State.viewed, "shortlist": State.shortlisted, "hold": State.held,

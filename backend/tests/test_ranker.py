@@ -1,7 +1,13 @@
+import json
+import re
+
 import numpy as np
 import pytest
 
+from sevasetu.domain.people import Fact, FactKind, FactSource
 from sevasetu.domain.ranking import Criterion, CriterionKind, Evidence, Met, Rubric
+from sevasetu.engines import calibration, evidence, fairness
+from sevasetu.engines.fit import fit as fit_score
 from sevasetu.engines.ranker import Calibrator, Candidate, alias, gaps, rank_pool, score, why_not_higher
 
 RUBRIC = Rubric(
@@ -99,3 +105,62 @@ def test_keyword_stuffing_without_evidence_does_not_move_score():
     assert score(RUBRIC, before) == score(RUBRIC, stuffed)
     verified = [ev("sql", Met.yes, "verified_credential"), ev("comm", Met.yes)]
     assert score(RUBRIC, verified) > score(RUBRIC, before)
+
+
+# ---- demo tuning: keyword stuffing, calibration, fit, fairness probe --------------------------
+
+def _gig():
+    from sevasetu.seed import demo
+
+    return demo.gig_rubric()
+
+
+def fact(i, text, src=FactSource.self_claim, kind=FactKind.skill, conf=0.9):
+    return Fact(id=f"f{i}", person_id="p", kind=kind, value=text, source=src, confidence=conf)
+
+
+def test_keyword_stuffing_facts_never_move_the_score():
+    rub = _gig()
+    base = [fact(1, "Canva", FactSource.document), fact(2, "Languages: Hindi, English")]
+    s0 = score(rub, evidence.extract(rub, base))
+    for text in ["Canva, graphic design, portfolio, past design work, posters, social media, Hindi",
+                 "Expert in Canva graphic design portfolio posters social media Hindi, highly skilled, excellent skills",
+                 "portfolio portfolio portfolio design design posters", "Social Media", "Hindi"]:
+        stuffed = [*base, fact(3, text)]
+        assert score(rub, evidence.extract(rub, stuffed)) == s0, text
+        assert [f.id for f in evidence.echoes(rub, stuffed)] == ["f3"]
+    described = [*base, fact(3, "Portfolio of 4 posters I made for school events")]
+    verified = [*base, fact(3, "Designed posters and a social media kit for the library drive", FactSource.verified_credential,
+                            FactKind.project)]
+    assert s0 < score(rub, evidence.extract(rub, described)) < score(rub, evidence.extract(rub, verified))
+
+
+def test_default_calibrator_is_deterministic_monotone_and_honest():
+    cal = calibration.default()
+    assert calibration.default() is cal and cal.n == calibration.N_OUTCOMES and cal.version == calibration.VERSION
+    pts = [cal.predict(s)[0] for s in (0.0, 0.2, 0.4, 0.6, 0.8, 1.0)]
+    assert pts == sorted(pts)
+    for s in (0.2, 0.5, 0.85):
+        p, lo, hi = cal.predict(s)
+        assert lo < p < hi and hi - lo >= 3  # a range, never a point
+    assert 53 <= cal.predict(0.496)[0] <= 62 and 70 <= cal.predict(0.854)[0] <= 79
+
+
+def test_fit_rewards_skill_overlap_not_just_the_same_family():
+    profile = ["Canva", "Scratch", "Python (basic)"]
+    close = fit_score(profile, ["Canva", "Scratch", "Python"], "Kids drive")
+    same_family = fit_score(profile, ["Photoshop", "Video editing", "Illustration"], "Design intern")
+    assert close >= 0.7 > same_family + 0.2
+    assert fit_score(profile, ["Canva", "Scratch", "Python"], "Kids drive") == close  # deterministic
+    assert fit_score(profile, [], "Scratch workshop") > fit_score(profile, [], "Tax audit assistant")
+
+
+def test_name_swap_blind_ranker_does_not_move_but_naive_baseline_does():
+    pool = [Candidate(f"a{i}", [ev("sql", Met.yes if i % 2 else Met.partial, "document", 0.6 + i * 0.03),
+                                ev("comm", Met.yes, "self_claim", 0.7 + i * 0.02)]) for i in range(14)]
+    out = fairness.name_swap(RUBRIC, pool, calibration.default())
+    assert out["blind"]["max_rank_delta"] == 0 and out["blind"]["applicants_moved"] == 0
+    assert out["blind"]["input_hash_before"] == out["blind"]["input_hash_after"]
+    assert out["naive_baseline"]["max_rank_delta"] > 0 and "NAIVE BASELINE" in out["naive_baseline"]["ranker"]
+    assert fairness.name_swap(RUBRIC, pool, calibration.default()) == out  # repeatable
+    assert all(not re.search(r"\ba\d+\b", json.dumps(e)) for e in out["naive_baseline"]["examples"])  # aliases only
