@@ -125,7 +125,10 @@ def test_consent_flow_masks_aadhaar_and_withdraw_freezes(world):
     with app.state.sessionmaker() as db:
         row = db.get(m.Consent, req["consent_id"])
         blob = str(row.parent_check) + str(row.teen_check) + str(row.evidence)
-        assert not re.search(r"\d{4}\s?\d{4}\s?\d{4}", re.sub(r"[0-9a-f]{32,}", "", blob))
+        # Hex ids and hashes are random and can hold 12 digits in a row by chance (link_token_id is 16 hex
+        # characters, ~1% of runs), so drop every hex run of 16+ before looking for an Aadhaar-shaped number.
+        assert not re.search(r"\d{4}\s?\d{4}\s?\d{4}", re.sub(r"[0-9a-f]{16,}", "", blob))
+        assert "123456789012" not in blob.replace(" ", "") and "987654321098" not in blob.replace(" ", "")
     assert c.get("/me", headers=h).json()["can_apply"]
     assert c.post(f"/consents/link/{token}/withdraw").json()["status"] == "withdrawn"
     r = c.post("/applications", json={"opportunity_id": "demo-drive"}, headers=h)
