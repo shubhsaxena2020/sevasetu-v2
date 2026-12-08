@@ -36,7 +36,7 @@ export default function GateRoom() {
       <div className="mb-6 flex items-center gap-3 rounded-xl border-2 border-warn/50 bg-warn-soft px-5 py-3 text-warn">
         <FlaskConical className="size-6 shrink-0" />
         <p className="font-extrabold uppercase tracking-wide">Simulated</p>
-        <p className="text-sm font-semibold">Everything on this page comes from SevaSim, a seeded simulator with synthetic users. It shows the gate works. It is not a claim about real-world lift.</p>
+        <p className="text-sm font-semibold">Everything on this page comes from a seeded simulator with synthetic users. It shows the gate works. It is not a claim about real-world lift.</p>
       </div>
       <PageHeader title="Gate Room" lead="A new model goes live only if it passes the offline evaluation, the fairness gate and a human. The thresholds below were fixed before any run." />
 

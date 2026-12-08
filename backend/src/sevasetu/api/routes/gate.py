@@ -59,7 +59,7 @@ def run(body: RunIn, db: DB, caller: Caller) -> dict:
         db.add(m.ModelCardRow(
             id=f"mc-{run_id}-{name}", task=TASK, status="shadow" if rep["passed"] else "rejected",
             body={"run_id": run_id, "candidate": name, "report": rep, "run": run_info, "simulated": True,
-                  "label": LABEL, "train_window": f"SevaSim seeds {result['seeds']}, keyword-v0 logging policy"}))
+                  "label": LABEL, "train_window": f"simulator seeds {result['seeds']}, keyword-v0 logging policy"}))
     log_event(db, caller.sub, "gate.run", run_id, payload={
         "seeds": result["seeds"], "passed": {n: r["passed"] for n, r in result["candidates"].items()}})
     db.commit()
