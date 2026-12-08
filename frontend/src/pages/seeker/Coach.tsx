@@ -255,7 +255,7 @@ function RecourseCard({ appId, rc, current, sim, onSim }: { appId: string; rc: R
         </div>
         {!sim && (
           <Button size="lg" onClick={link} busy={busy}>
-            <Link2 className="size-5" /> Link this verified credential
+            <Link2 className="size-5" /> {verified ? "Link this verified credential" : "Try adding this claim"}
           </Button>
         )}
       </div>

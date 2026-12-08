@@ -115,7 +115,7 @@ function PickList({
   collapsible?: boolean;
   hint?: string;
 }) {
-  const [open, setOpen] = useState(!collapsible);
+  const [open, setOpen] = useState(!collapsible || title.startsWith("Skipped"));
   const shown = open ? picks : [];
   return (
     <div>
@@ -208,7 +208,8 @@ function XRay({ run }: { run: AgentRun }) {
   const titles = new Map<string, string>();
   [...run.digest.applied, ...run.digest.skipped, ...run.digest.needs_approval, ...run.digest.ready_pack].forEach((p) => titles.set(p.opportunity_id, p.title));
   const policy = run.steps.filter((s) => s.kind === "policy");
-  const other = run.steps.filter((s) => s.kind !== "policy");
+  const other = run.steps.filter((s) => s.kind !== "policy" && s.kind !== "output");
+  const outputs = run.steps.filter((s) => s.kind === "output");
   const tIn = sum(run.steps, "tokens_in"),
     tOut = sum(run.steps, "tokens_out"),
     cost = sum(run.steps, "cost_inr"),
@@ -281,6 +282,9 @@ function XRay({ run }: { run: AgentRun }) {
               </div>
             )}
           </li>
+          {outputs.map((s) => (
+            <StepRow key={s.seq} s={s} />
+          ))}
         </ol>
       </Card>
     </div>
