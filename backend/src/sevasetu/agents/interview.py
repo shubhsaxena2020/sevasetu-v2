@@ -78,7 +78,7 @@ def build(*, facts: list[Fact], opp: Opportunity, pay_kind: str, pay_amount: flo
             continue
         best = sorted(fs, key=lambda f: (-tailor.SOURCE_RANK[f.source], f.id))[0]
         questions.append({"id": f"skill_{re.sub(r'[^a-z0-9]+', '_', sk.lower())}", "kind": "skill",
-                          "text": f"How confident are you with {sk}?", "suggested": f"I have used {sk}: {best.value}",
+                          "text": f"How confident are you with {sk}?", "suggested": f"I have used {sk} before.",
                           "source": "profile", "fact_id": best.id})
 
     # 4. the stated pay
@@ -98,7 +98,7 @@ def build(*, facts: list[Fact], opp: Opportunity, pay_kind: str, pay_amount: flo
         if idx is None:
             break
         skipped.append({"id": questions[idx]["id"], "text": questions[idx]["text"],
-                        "answered_by": "Your profile lists this skill"})
+                        "answered_by": "Skipped to keep the interview short; your profile lists this skill"})
         questions.pop(idx)
     return questions, skipped
 
@@ -115,6 +115,9 @@ def draft(*, person_id: str, facts: list[Fact], opp: Opportunity, questions: lis
     vocab = set(skill_vocab) | set(opp.skills)
     candidates: list[dict] = [{"text": ln.text, "fact_ids": list(ln.fact_ids), "answer_ids": []}
                               for ln in tailor.template(facts, opp).note[:2]]
+    # a template line that only repeats the past work the volunteer chose is dropped (it would appear twice)
+    chosen = {q["fact_id"] for q in questions if q["kind"] == "past_work" and q.get("fact_id") and answers.get(q["id"])}
+    candidates = [c for c in candidates if not (c["fact_ids"] and set(c["fact_ids"]) <= chosen)]
     prefix = {"schedule": "Availability", "past_work": "Past work I would like to show", "pay": "On the stated pay",
               "parent_pay": "On payment"}
     for q in questions:
