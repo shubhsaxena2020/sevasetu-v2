@@ -31,7 +31,6 @@ from sqlalchemy.orm import Mapped, mapped_column
 from sevasetu.domain.application import Actor, State
 from sevasetu.domain.opportunity import Lane, OppType
 from sevasetu.domain.people import ConsentStatus, FactKind, FactSource
-from sevasetu.domain.project import OrgKind, WindowStatus
 from sevasetu.domain.records import LedgerKind
 
 from .base import EMBED_DIM, Base
@@ -72,13 +71,8 @@ class Org(Base):
     domain: Mapped[str | None] = mapped_column(Text)
     verified: Mapped[bool] = mapped_column(Boolean, server_default="false", nullable=False)
     trust_tier: Mapped[int] = mapped_column(Integer, server_default="0", nullable=False)
-    kind: Mapped[str] = mapped_column(String, server_default="ngo", nullable=False)
-    verified_by: Mapped[str | None] = mapped_column(Text)  # e.g. "NGO Darpan", ".gov.in domain"
-    city: Mapped[str | None] = mapped_column(Text)
-    state: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = _now()
-    __table_args__ = (CheckConstraint("trust_tier BETWEEN 0 AND 3", name="trust_tier"),
-                      CheckConstraint(_in("kind", OrgKind), name="kind"))
+    __table_args__ = (CheckConstraint("trust_tier BETWEEN 0 AND 3", name="trust_tier"),)
 
 
 class Opportunity(Base):
@@ -110,11 +104,6 @@ class Opportunity(Base):
     dedup_cluster_id: Mapped[str | None] = mapped_column(String)
     trust_score: Mapped[float] = mapped_column(Float, server_default="1.0", nullable=False)
     trust_reasons: Mapped[list[str]] = mapped_column(ARRAY(String), server_default="{}", nullable=False)
-    # volunteer-project window: posted_at .. valid_through; status moves open -> closed -> ranked -> filled
-    window_status: Mapped[str] = mapped_column(String, server_default="open", nullable=False)
-    requirements: Mapped[dict] = mapped_column(JSONB, server_default="{}", nullable=False)  # domain.project.Requirements
-    slots: Mapped[int | None] = mapped_column(Integer)  # volunteers wanted; None = no fixed number
-    ranked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     embedding = mapped_column(Vector(EMBED_DIM))
     search = mapped_column(
         TSVECTOR,
@@ -132,8 +121,6 @@ class Opportunity(Base):
         CheckConstraint("NOT hazardous OR min_age = 18", name="hazardous_18"),
         CheckConstraint("lane = 'native' OR apply->>'mode' = 'external'", name="external_lane_apply"),
         CheckConstraint("trust_score BETWEEN 0 AND 1", name="trust_score"),
-        CheckConstraint(_in("window_status", WindowStatus), name="window_status"),
-        CheckConstraint("slots IS NULL OR slots > 0", name="slots"),
         UniqueConstraint("source_id", "external_id", name="uq_opportunities_source_external"),
         Index("ix_opportunities_search", "search", postgresql_using="gin"),
         Index("ix_opportunities_skills", "skills", postgresql_using="gin"),
@@ -145,7 +132,6 @@ class Opportunity(Base):
             postgresql_ops={"embedding": "vector_cosine_ops"},
         ),
         Index("ix_opportunities_type_valid", "type", "valid_through"),
-        Index("ix_opportunities_window", "window_status", "valid_through"),
         Index("ix_opportunities_cluster", "dedup_cluster_id"),
         Index("ix_opportunities_content_hash", "content_hash"),
     )
@@ -160,7 +146,6 @@ class Person(Base):
     dob: Mapped[date] = mapped_column(Date, nullable=False)
     guardian_consent_id: Mapped[str | None] = mapped_column(String)
     district: Mapped[str | None] = mapped_column(Text)
-    state: Mapped[str | None] = mapped_column(Text)
     prefs_vector = mapped_column(Vector(EMBED_DIM))
     synthetic: Mapped[bool] = mapped_column(Boolean, server_default="false", nullable=False)  # SevaSim
     created_at: Mapped[datetime] = _now()
@@ -195,11 +180,9 @@ class Fact(Base):
     source: Mapped[str] = mapped_column(String, nullable=False)
     evidence_ref: Mapped[str | None] = mapped_column(Text)  # credential id or doc#page:bbox
     confidence: Mapped[float] = mapped_column(Float, server_default="1.0", nullable=False)
-    level: Mapped[int | None] = mapped_column(Integer)  # skills only: 1 beginner .. 4 expert
     created_at: Mapped[datetime] = _now()
     __table_args__ = (
         CheckConstraint(_in("kind", FactKind), name="kind"),
-        CheckConstraint("level IS NULL OR level BETWEEN 1 AND 4", name="level"),
         CheckConstraint(_in("source", FactSource), name="source"),
         Index("ix_facts_person", "person_id"),
     )
@@ -333,49 +316,6 @@ class CoachReportRow(Base):
     body: Mapped[dict] = mapped_column(JSONB, nullable=False)
     in_holdout: Mapped[bool] = mapped_column(Boolean, server_default="false", nullable=False)
     created_at: Mapped[datetime] = _now()
-
-
-# --- hiring conversation: chat and contact requests ------------------------------------
-
-
-class Message(Base):
-    """Chat between an organisation and one applicant, opened once the applicant is shortlisted.
-    Phone numbers and emails are masked in `body` until a contact request is approved."""
-
-    __tablename__ = "messages"
-    id: Mapped[str] = mapped_column(String, primary_key=True)
-    application_id: Mapped[str] = mapped_column(ForeignKey("applications.id", ondelete="CASCADE"), nullable=False)
-    sender: Mapped[str] = mapped_column(String, nullable=False)
-    sender_id: Mapped[str] = mapped_column(String, nullable=False)
-    body: Mapped[str] = mapped_column(Text, nullable=False)
-    flags: Mapped[list[str]] = mapped_column(ARRAY(String), server_default="{}", nullable=False)
-    read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    created_at: Mapped[datetime] = _now()
-    __table_args__ = (
-        CheckConstraint("sender IN ('poster', 'applicant', 'system')", name="sender"),
-        Index("ix_messages_app_ts", "application_id", "created_at"),
-    )
-
-
-class ContactRequest(Base):
-    """The organisation asks for contact details; nothing is shared until the volunteer approves.
-    For an under-18 the share also needs their active parental consent."""
-
-    __tablename__ = "contact_requests"
-    id: Mapped[str] = mapped_column(String, primary_key=True)
-    application_id: Mapped[str] = mapped_column(ForeignKey("applications.id", ondelete="CASCADE"), nullable=False)
-    requested_by: Mapped[str] = mapped_column(String, nullable=False)
-    fields: Mapped[list[str]] = mapped_column(ARRAY(String), nullable=False)  # phone | email | whatsapp
-    note: Mapped[str | None] = mapped_column(Text)
-    status: Mapped[str] = mapped_column(String, server_default="pending", nullable=False)
-    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    ledger_seq: Mapped[int | None] = mapped_column(BigInteger)
-    created_at: Mapped[datetime] = _now()
-    __table_args__ = (
-        CheckConstraint("status IN ('pending', 'approved', 'declined', 'revoked')", name="status"),
-        CheckConstraint("fields <@ ARRAY['phone', 'email', 'whatsapp']::varchar[]", name="fields"),
-        Index("ix_contact_requests_app", "application_id"),
-    )
 
 
 # --- events, ledger, credentials, models ------------------------------------------------

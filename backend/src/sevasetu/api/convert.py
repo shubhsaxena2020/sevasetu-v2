@@ -13,14 +13,13 @@ from sevasetu.domain.ranking import Rubric
 def opp(row: m.Opportunity, org: m.Org) -> Opportunity:
     return Opportunity(
         id=row.id, type=row.type, lane=row.lane, source=Source(id=row.source_id), title=row.title,
-        org=Org(id=org.id, name=org.name, verified=org.verified, trust_tier=org.trust_tier, kind=org.kind),
+        org=Org(id=org.id, name=org.name, verified=org.verified, trust_tier=org.trust_tier),
         description_md=row.description_md, skills=list(row.skills or []),
         location={"city": row.city, "district": row.district, "state": row.state, "remote": row.remote},
         schedule=row.schedule or {}, min_age=row.min_age, hazardous=row.hazardous, comp=row.comp or {},
         posted_at=row.posted_at, valid_through=row.valid_through, last_seen_at=row.last_seen_at, apply=row.apply,
         team=row.team, dedup_cluster_id=row.dedup_cluster_id,
-        trust=Trust(score=row.trust_score, reasons=list(row.trust_reasons or [])),
-        window_status=row.window_status, requirements=row.requirements or {}, slots=row.slots)
+        trust=Trust(score=row.trust_score, reasons=list(row.trust_reasons or [])))
 
 
 def person(row: m.Person) -> Person:

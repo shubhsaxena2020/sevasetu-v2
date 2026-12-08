@@ -1,6 +1,5 @@
 """DB-side helpers shared by routes and agents: moving an application through its state machine."""
 
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from sevasetu import clock
@@ -29,38 +28,3 @@ def new_application(db: Session, app: Application, docs: dict) -> m.Application:
     db.add(row)
     db.flush()
     return row
-
-
-# --- volunteer-project window ------------------------------------------------------------
-
-UNSENT = (State.draft, State.queued, State.needs_approval)
-
-
-def close_window(db: Session, opp: m.Opportunity, why: str = "window_closed") -> dict:
-    """Close a project's window: skip every unsent draft, then run screening. Idempotent."""
-    from sevasetu.api.convert import load_application
-    from sevasetu.engines import screening
-
-    if opp.window_status != "open":
-        return {"opportunity_id": opp.id, "status": opp.window_status, "skipped": 0, "ranked": 0}
-    opp.window_status = "closed"
-    rows = db.scalars(select(m.Application).where(m.Application.opportunity_id == opp.id,
-                                                  m.Application.state.in_([s.value for s in UNSENT]))).all()
-    for row in rows:
-        _, app = load_application(db, row.id)
-        move(db, row, app, State.skipped, Actor.system, why, person=db.get(m.Person, row.person_id))
-    log_event(db, "system", "project.closed", opp.id, payload={"why": why, "skipped": len(rows)})
-    ranked = screening.screen_posting(db, opp)
-    opp.window_status, opp.ranked_at = "ranked", clock.now()
-    log_event(db, "system", "project.screened", opp.id, payload={"n": ranked, "model": screening.MODEL_VERSION})
-    return {"opportunity_id": opp.id, "status": opp.window_status, "skipped": len(rows), "ranked": ranked}
-
-
-def close_due(db: Session, org_id: str | None = None) -> list[dict]:
-    """Close every native project whose window has run out (called lazily by the project routes)."""
-    q = select(m.Opportunity).where(m.Opportunity.window_status == "open", m.Opportunity.lane == "native",
-                                    m.Opportunity.valid_through.is_not(None),
-                                    m.Opportunity.valid_through <= clock.now())
-    if org_id:
-        q = q.where(m.Opportunity.org_id == org_id)
-    return [close_window(db, o) for o in db.scalars(q).all()]

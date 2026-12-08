@@ -66,14 +66,7 @@ RULES: dict[tuple[State, State], frozenset[Actor]] = {
     (S.offered, S.accepted): frozenset({A.applicant}),
     (S.offered, S.rejected_offer): frozenset({A.applicant}),
     **{(s, S.withdrawn): frozenset({A.applicant}) for s in _WITHDRAWABLE},
-    # "hire": the organisation offers the volunteer a place straight from the screened list
-    **{(s, S.offered): frozenset({A.poster}) for s in (S.viewed, S.held, S.shortlisted)},
-    # the window closed before this draft was sent: nobody can apply any more (reason: window_closed)
-    (S.draft, S.skipped): frozenset({A.system}),
-    (S.queued, S.skipped): frozenset({A.career_agent, A.system}),
-    (S.needs_approval, S.skipped): frozenset({A.applicant, A.system}),
-    # the project filled (or was cancelled): everyone not hired is closed and their coach opens
-    **{(s, S.closed): frozenset({A.system}) for s in (S.submitted, S.viewed, S.held, S.shortlisted, S.advanced)},
+    **{(s, S.closed): frozenset({A.system}) for s in (S.submitted, S.viewed, S.held)},
 }
 
 TERMINAL = frozenset({S.skipped, S.accepted, S.rejected_offer, S.declined, S.withdrawn, S.closed})
