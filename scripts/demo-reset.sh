@@ -50,4 +50,10 @@ if [[ -z "$skip_gate" ]]; then
   (cd "$root/backend" && uv run python -m sevasetu.seed.gate_run >/dev/null)
 fi
 
+# The eval dashboard reads a file, not the DB: make sure one stored run exists (a few seconds).
+if [[ ! -f "$root/backend/eval_out/results.json" ]]; then
+  echo "[+] eval dashboard: first stored run"
+  (cd "$root/backend" && uv run python -m sevasetu.eval.run_all --out eval_out/ >/dev/null)
+fi
+
 echo "done: database $db is ready (start the API with DATABASE_URL pointing at it)"
