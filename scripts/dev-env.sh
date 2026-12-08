@@ -1,7 +1,7 @@
 # Source this to point the backend at the local docker Postgres:  source scripts/dev-env.sh
 # Reads the password from infra/.env (git-ignored); never echo these variables.
 _root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-_env="$_env"
+_env="$_root/infra/.env"
 # In a git worktree the env file lives in the main checkout.
 [ -f "$_env" ] || _env="$(dirname "$(git -C "$_root" rev-parse --path-format=absolute --git-common-dir)")/infra/.env"
 _pw="$(grep -E '^POSTGRES_PASSWORD=' "$_env" | cut -d= -f2-)"
