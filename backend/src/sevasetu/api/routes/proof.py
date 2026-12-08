@@ -6,6 +6,9 @@ The ledger stores commitments only. Rows are append-only in the DB (a trigger re
 DELETE), so the tamper demo edits an in-memory copy and shows which entry verification flags.
 """
 
+import base64
+import json
+import os
 import uuid
 
 from fastapi import APIRouter, HTTPException
@@ -21,6 +24,15 @@ from ..deps import DB, Caller, issuer_key, ledger_append, log_event, need
 
 router = APIRouter(tags=["proof"])
 ISSUER = "did:web:sevasetu.example"
+DEFAULT_VERIFY_BASE = "https://volunteer-verify.vercel.app/"
+
+
+def public_verify_url(doc: dict) -> str:
+    """Link to the public static verifier. The whole signed document rides in the URL fragment
+    (#c=<base64url of the JSON>), which browsers never send to a server."""
+    base = os.environ.get("SEVASETU_VERIFY_BASE", DEFAULT_VERIFY_BASE)
+    raw = json.dumps(doc, sort_keys=True, ensure_ascii=False).encode("utf-8")
+    return f"{base}#c={base64.urlsafe_b64encode(raw).rstrip(b'=').decode()}"
 
 
 class IssueIn(BaseModel):
@@ -48,7 +60,8 @@ def issue(body: IssueIn, db: DB, caller: Caller) -> dict:
         fact = db.scalars(select(m.Fact).where(m.Fact.evidence_ref == old.id)).first()
         return {"id": old.id, "ledger_seq": old.ledger_seq, "fact_id": fact.id if fact else None,
                 "verify_url": f"/verify/credential/{old.id}", "issuer_key": ledger.public_b64u(key),
-                "production_key": production_key, "already_issued": True}
+                "production_key": production_key, "already_issued": True,
+                "public_verify_url": public_verify_url(old.document)}
     entry = ledger_append(db, LedgerKind.credential, ledger.sha256_hex(ledger.canonical(
         {"credential_id": cred.id, "claims_hash": cred.claims_hash})))
     db.add(m.CredentialRow(id=cred.id, subject_did=cred.subject_did, person_id=p.id, issuer=ISSUER, type=body.type,
@@ -59,7 +72,8 @@ def issue(body: IssueIn, db: DB, caller: Caller) -> dict:
     log_event(db, "organiser", "credential.issued", cred.id, p, {"ledger_seq": entry.seq})
     db.commit()
     return {"id": cred.id, "ledger_seq": entry.seq, "fact_id": fact_id, "verify_url": f"/verify/credential/{cred.id}",
-            "issuer_key": ledger.public_b64u(key), "production_key": production_key}
+            "issuer_key": ledger.public_b64u(key), "production_key": production_key,
+            "public_verify_url": public_verify_url(doc)}
 
 
 @router.get("/credentials/{cred_id}")
@@ -68,6 +82,16 @@ def get_credential(cred_id: str, db: DB) -> dict:
     if c is None:
         raise HTTPException(404, "no such credential")
     return c.document
+
+
+@router.get("/credentials/{cred_id}/public-url")
+def get_public_verify_url(cred_id: str, db: DB) -> dict:
+    """Kept apart from GET /credentials/{id}: that returns the signed document itself, and adding a
+    field to it would break its own signature."""
+    c = db.get(m.CredentialRow, cred_id)
+    if c is None:
+        raise HTTPException(404, "no such credential")
+    return {"id": c.id, "public_verify_url": public_verify_url(c.document)}
 
 
 def _verify(doc: dict, db) -> dict:

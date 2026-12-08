@@ -228,6 +228,25 @@ def test_credentials_verify_and_tamper(world):
     assert any(f["source"] == "verified_credential" and f["evidence_ref"] == cid for f in me["facts"])
 
 
+def test_credential_public_verify_url(world, monkeypatch):
+    import base64
+    import json
+
+    b, c, _ = world
+    monkeypatch.setenv("SEVASETU_VERIFY_BASE", "https://verify.test/")
+    org = tok(c, "organiser-awadh", "organiser", org_of(b, "demo-drive"))
+    body = {"person_id": demo.AARTI, "achievement": "Ran the registration desk", "hours": 3.5, "skills": ["Outreach"]}
+    r = c.post("/credentials", json=body, headers=org).json()
+    cid, url = r["id"], r["public_verify_url"]
+    assert url.startswith("https://verify.test/#c=")
+    frag = url.split("#c=", 1)[1]
+    assert "=" not in frag and "+" not in frag and "/" not in frag
+    assert json.loads(base64.urlsafe_b64decode(frag + "=" * (-len(frag) % 4))) == c.get(f"/credentials/{cid}").json()
+    assert c.get(f"/credentials/{cid}/public-url").json()["public_verify_url"] == url
+    assert c.post("/credentials", json=body, headers=org).json()["public_verify_url"] == url  # repeat issue
+    assert c.get("/credentials/nope/public-url").status_code == 404
+
+
 def test_rubric_rejects_disallowed_attributes(world):
     b, c, _ = world
     poster = tok(c, "poster-gomti", "poster", org_of(b, demo.GIG))
