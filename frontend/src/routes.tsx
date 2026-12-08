@@ -1,7 +1,7 @@
 // The route + nav registry. To add a page: create it under src/pages/<area>/, add ONE entry below.
 // `stub: true` shows a "soon" tag in the sidebar. Other agents replace the stub element in place.
 import type { LucideIcon } from "lucide-react";
-import { Compass, Bot, SlidersHorizontal, ClipboardList, BadgeCheck, Users, FlaskConical, ShieldCheck, FileCheck2, ShieldAlert, ScanSearch, UserCheck, UsersRound } from "lucide-react";
+import { Compass, Bot, SlidersHorizontal, ClipboardList, BadgeCheck, Users, FlaskConical, ShieldCheck, FileCheck2, ShieldAlert, ScanSearch, UserCheck, UsersRound, Gauge } from "lucide-react";
 import type { ReactNode } from "react";
 import type { Role } from "./lib/api";
 import Feed from "./pages/seeker/Feed";
@@ -12,6 +12,7 @@ import Coach from "./pages/seeker/Coach";
 import Passport from "./pages/seeker/Passport";
 import PosterConsole from "./pages/poster/PosterConsole";
 import GateRoom from "./pages/ops/GateRoom";
+import EvalDashboard from "./pages/ops/EvalDashboard";
 import Proof from "./pages/ops/Proof";
 import Tailor from "./pages/seeker/Tailor";
 import Trap from "./pages/seeker/Trap";
@@ -53,6 +54,7 @@ export const ROUTES: AppRoute[] = [
   // ---- extension points (stubs, built later) ----
   { path: "/poster", label: "Poster console", icon: Users, group: "Poster", roles: ["poster", "organiser"], element: <PosterConsole /> },
   { path: "/gate", label: "Gate Room", icon: FlaskConical, group: "Platform", roles: ["admin"], element: <GateRoom /> },
+  { path: "/eval", label: "Eval dashboard", icon: Gauge, group: "Platform", roles: ["admin"], element: <EvalDashboard /> },
   { path: "/proof", label: "Proof ledger", icon: ShieldCheck, group: "Platform", roles: ["organiser", "admin"], element: <Proof /> },
 ];
 
