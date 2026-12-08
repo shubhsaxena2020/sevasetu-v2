@@ -33,9 +33,7 @@ def skill_gaps(db: DB, caller: Caller) -> dict:
         raise HTTPException(404, "no profile")
     age = age_on(p.dob, clock.today())
     profile = list(db.scalars(select(m.Fact.value).where(m.Fact.person_id == p.id)).all())
-    mandate = db.scalars(select(m.Mandate).where(m.Mandate.person_id == p.id)
-                         .order_by(m.Mandate.version.desc()).limit(1)).first()
-    types = list((mandate.body or {}).get("types") or []) if mandate else []
+    types: list[str] = []  # v3: every listing is a project, so a mandate's legacy listing types no longer filter
     rows = db.execute(select(m.Opportunity.id, m.Opportunity.dedup_cluster_id, m.Opportunity.type,
                              m.Opportunity.title, m.Opportunity.skills, m.Opportunity.min_age,
                              m.Opportunity.pay_inr_month).where(*_open_filter())).all()
