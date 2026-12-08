@@ -1,0 +1,72 @@
+// Demo persona switcher: each persona is a demo-token login. Poster/organiser org ids are looked
+// up from the seeded postings so nothing is hard-coded to a generated hash.
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { api, setToken, type Role } from "./api";
+
+export interface Persona {
+  key: string;
+  label: string;
+  caption: string;
+  sub: string;
+  role: Role;
+  /** a seeded posting whose owning org this persona acts for */
+  orgFromPosting?: string;
+}
+
+export const PERSONAS: Persona[] = [
+  { key: "aarti", label: "Aarti", caption: "Seeker, age 16", sub: "p-aarti", role: "person" },
+  { key: "poster", label: "Gomti Reading Circle", caption: "Poster of the freelance gig", sub: "poster-gomti", role: "poster", orgFromPosting: "demo-gig" },
+  { key: "organiser", label: "Awadh Code Club", caption: "Organiser", sub: "organiser-awadh", role: "organiser", orgFromPosting: "demo-drive" },
+];
+
+interface Session {
+  persona: Persona;
+  orgId: string | null;
+  /** bumps on every persona switch so pages refetch */
+  epoch: number;
+  ready: boolean;
+  error: string | null;
+  switchTo: (key: string) => void;
+}
+
+const Ctx = createContext<Session | null>(null);
+export const useSession = () => {
+  const c = useContext(Ctx);
+  if (!c) throw new Error("useSession outside SessionProvider");
+  return c;
+};
+
+export function SessionProvider({ children }: { children: ReactNode }) {
+  const [key, setKey] = useState(() => localStorage.getItem("persona") ?? "aarti");
+  const [orgId, setOrgId] = useState<string | null>(null);
+  const [epoch, setEpoch] = useState(0);
+  const [ready, setReady] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const persona = PERSONAS.find((p) => p.key === key) ?? PERSONAS[0];
+
+  useEffect(() => {
+    let live = true;
+    setReady(false);
+    setError(null);
+    (async () => {
+      let org: string | null = null;
+      if (persona.orgFromPosting) org = (await api.opportunity(persona.orgFromPosting)).org.id;
+      const { token } = await api.demoToken(persona.sub, persona.role, org);
+      if (!live) return;
+      setToken(token);
+      setOrgId(org);
+      setEpoch((e) => e + 1);
+      setReady(true);
+    })().catch((e: Error) => live && setError(e.message));
+    return () => {
+      live = false;
+    };
+  }, [persona]);
+
+  const switchTo = useCallback((k: string) => {
+    localStorage.setItem("persona", k);
+    setKey(k);
+  }, []);
+  const value = useMemo(() => ({ persona, orgId, epoch, ready, error, switchTo }), [persona, orgId, epoch, ready, error, switchTo]);
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
