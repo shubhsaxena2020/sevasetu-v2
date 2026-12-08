@@ -42,6 +42,9 @@ export default function Applications() {
                 </p>
               </div>
               <Badge tone={TONE[a.state] ?? "neutral"}>{STATE_LABEL[a.state] ?? a.state}</Badge>
+              <Link to={`/applications/${encodeURIComponent(a.id)}/tailor`} className="text-sm font-semibold text-accent hover:underline">
+                Tailored pack
+              </Link>
               {a.coach_available ? (
                 <Link to={`/applications/${encodeURIComponent(a.id)}/coach`} className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-white hover:bg-accent-dark">
                   Why not selected? <ArrowRight className="size-4" />

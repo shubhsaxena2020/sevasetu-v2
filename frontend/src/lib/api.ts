@@ -1,7 +1,7 @@
 // Typed API client. Types are hand-written from the live responses (the OpenAPI schema leaves
 // most response bodies untyped). Shared by every page; the seeker, poster and ops pages all use it.
 
-const BASE: string = import.meta.env.VITE_API_URL ?? "/api";
+export const BASE: string = import.meta.env.VITE_API_URL ?? "/api";
 
 let token: string | null = null;
 export const setToken = (t: string | null) => {
@@ -23,7 +23,7 @@ export class ApiError extends Error {
   }
 }
 
-async function req<T>(method: string, path: string, body?: unknown): Promise<T> {
+export async function req<T>(method: string, path: string, body?: unknown): Promise<T> {
   const res = await fetch(BASE + path, {
     method,
     headers: {
