@@ -39,10 +39,10 @@ export const ROUTES: AppRoute[] = [
   { path: "/applications/:id/coach", label: "Why not selected?", icon: ClipboardList, group: "Seeker", roles: ["person"], nav: false, element: <Coach /> },
   { path: "/passport", label: "Passport", icon: BadgeCheck, group: "Seeker", roles: ["person"], element: <Passport /> },
   // ---- extension points (stubs, built later) ----
-  { path: "/poster", label: "Poster console", icon: Users, group: "Poster", roles: ["poster", "organiser"], stub: true, element: <PosterConsole /> },
-  { path: "/gate", label: "Gate Room", icon: FlaskConical, group: "Platform", stub: true, element: <GateRoom /> },
-  { path: "/proof", label: "Proof ledger", icon: ShieldCheck, group: "Platform", stub: true, element: <Proof /> },
+  { path: "/poster", label: "Poster console", icon: Users, group: "Poster", roles: ["poster", "organiser"], element: <PosterConsole /> },
+  { path: "/gate", label: "Gate Room", icon: FlaskConical, group: "Platform", roles: ["admin"], element: <GateRoom /> },
+  { path: "/proof", label: "Proof ledger", icon: ShieldCheck, group: "Platform", roles: ["organiser", "admin"], element: <Proof /> },
 ];
 
 export const routesFor = (role: Role) => ROUTES.filter((r) => !r.roles || r.roles.includes(role));
-export const homeFor = (role: Role) => (role === "person" ? "/feed" : "/poster");
+export const homeFor = (role: Role) => (role === "person" ? "/feed" : role === "admin" ? "/gate" : "/poster");

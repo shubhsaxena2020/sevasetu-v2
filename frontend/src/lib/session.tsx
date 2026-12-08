@@ -17,6 +17,7 @@ export const PERSONAS: Persona[] = [
   { key: "aarti", label: "Aarti", caption: "Seeker, age 16", sub: "p-aarti", role: "person" },
   { key: "poster", label: "Gomti Reading Circle", caption: "Poster of the freelance gig", sub: "poster-gomti", role: "poster", orgFromPosting: "demo-gig" },
   { key: "organiser", label: "Awadh Code Club", caption: "Organiser", sub: "organiser-awadh", role: "organiser", orgFromPosting: "demo-drive" },
+  { key: "admin", label: "Platform admin", caption: "Gate Room and audit", sub: "admin-platform", role: "admin" },
 ];
 
 interface Session {

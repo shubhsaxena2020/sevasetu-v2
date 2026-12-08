@@ -242,6 +242,146 @@ export interface Verification {
   issuer_key_kind: string;
 }
 
+
+/* ---------- poster console / gate room / proof ---------- */
+
+export interface RubricCriterion {
+  id: string;
+  text: string;
+  kind: "must" | "nice";
+  weight: number;
+  evidence_types: string[];
+}
+export interface RubricDoc {
+  version: number;
+  criteria: RubricCriterion[];
+  disallowed: string[];
+}
+export interface MyPosting {
+  id: string;
+  title: string;
+  type: OppType;
+  applicants: number;
+  rubric: RubricDoc | null;
+}
+export interface RankedEvidence {
+  criterion_id: string;
+  met: "yes" | "partial" | "no" | "unknown";
+  quote: string | null;
+  source: string | null;
+  confidence: number;
+}
+export interface RankedCandidate {
+  alias: string;
+  score_raw: number;
+  qualifying_pct: number;
+  ci_low: number;
+  ci_high: number;
+  n: number;
+  rank: number;
+  evidence: RankedEvidence[];
+  gaps: string[];
+  guard_flags: string[];
+  recommendation: "shortlist" | "hold" | string;
+  model_version: string;
+  rubric_version: number;
+  /** present on GET /ranking only */
+  state?: string;
+}
+export interface RankingOut {
+  opportunity_id: string;
+  rubric_version?: number;
+  results: RankedCandidate[];
+  n?: number;
+  note?: string;
+}
+export type DecisionAction = "shortlist" | "hold" | "decline" | "advance";
+export interface DecisionOut {
+  alias: string;
+  state: string;
+  agent_recommended: string | null;
+  overrode_agent: boolean;
+}
+
+export interface GateCheck {
+  value: unknown;
+  passed: boolean;
+  threshold: number;
+}
+export interface GateReport {
+  name: string;
+  passed: boolean;
+  failed_gates: string[];
+  gates: Record<string, GateCheck>;
+  description: string;
+  features: string;
+  ndcg_at_10: number;
+  ndcg_lift: { mean: number; ci: [number, number] };
+  exposure_parity: { mean: number; by_group: Record<string, number>; worst_seed: number };
+  ope: {
+    mean_true_value: number;
+    dr: { mean_estimate: number; mean_ci: [number, number]; mean_abs_rel_error: number; truth_inside_ci_in_seeds: string };
+    dr_lift_vs_baseline: { mean: number; ci: [number, number] };
+  };
+}
+export interface GateModel {
+  id: string;
+  candidate: string;
+  status: string;
+  approver: string | null;
+  passed: boolean;
+  failed_gates: string[];
+  report: GateReport;
+}
+export interface Prereg {
+  ndcg_k: number;
+  alpha_ci: number;
+  ndcg_lift_min: number;
+  ope_dr_lift_min: number;
+  exposure_parity_min: number;
+}
+export interface GateRun {
+  simulated: boolean;
+  label: string;
+  run_id: string;
+  created_at: string;
+  run: {
+    seeds: number[];
+    seconds: number;
+    baseline: { name: string; ndcg_at_10: number; exposure_parity: number; mean_true_value: number };
+    preregistered: Prereg;
+    data: { model: string; train_sessions_per_seed: number; under18_sessions_excluded_per_seed: number; rule: string };
+  };
+  models: GateModel[];
+}
+
+export interface IssuedCredential {
+  id: string;
+  ledger_seq: number;
+  fact_id: string;
+  verify_url: string;
+  issuer_key: string;
+  production_key: boolean;
+}
+export interface LedgerView {
+  length: number;
+  first_bad_seq: number | null;
+  ok: boolean;
+  head: string;
+  merkle_root: string | null;
+  simulated_tamper_seq: number | null;
+  entries: { seq: number; kind: string; entry_hash: string; ts: string }[];
+}
+
+/** Name-swap probe: how many candidates move rank when only the name is swapped. */
+export interface NameSwapProbe {
+  pairs: number;
+  blind: { moved: number; mean_abs_rank_delta: number };
+  naive: { moved: number; mean_abs_rank_delta: number };
+  /** true when the numbers come from mockNameSwapProbe, not the backend */
+  mock: boolean;
+}
+
 export interface SearchParams {
   q?: string;
   type?: OppType[];
@@ -281,4 +421,40 @@ export const api = {
     req<Simulation>("POST", `/applications/${encodeURIComponent(appId)}/coach/simulate`, { add_fact_ids }),
   credential: (id: string) => req<Credential>("GET", `/credentials/${encodeURIComponent(id)}`),
   verifyCredential: (id: string) => req<Verification>("GET", `/verify/credential/${encodeURIComponent(id)}`),
+  // poster console
+  myPostings: () => req<{ org_id: string; items: MyPosting[] }>("GET", "/postings/mine"),
+  putRubric: (id: string, criteria: RubricCriterion[], disallowed: string[]) =>
+    req<{ id: string; version: number }>("PUT", `/postings/${encodeURIComponent(id)}/rubric`, { criteria, disallowed }),
+  ranking: (id: string) => req<RankingOut>("GET", `/postings/${encodeURIComponent(id)}/ranking`),
+  rank: (id: string) => req<RankingOut>("POST", `/postings/${encodeURIComponent(id)}/rank`),
+  decide: (id: string, alias: string, action: DecisionAction, reason_code?: string) =>
+    req<DecisionOut>("POST", `/postings/${encodeURIComponent(id)}/candidates/${encodeURIComponent(alias)}/decision`, { action, reason_code }),
+  /** Real endpoint if the backend has it; otherwise the clearly named mock below. */
+  nameSwapProbe: async (id: string): Promise<NameSwapProbe> => {
+    try {
+      const r = await req<Partial<NameSwapProbe>>("POST", `/postings/${encodeURIComponent(id)}/probe/name-swap`);
+      if (r?.blind && r?.naive) return { ...(r as NameSwapProbe), mock: false };
+    } catch (e) {
+      if (!(e instanceof ApiError) || ![404, 405].includes(e.status)) throw e;
+    }
+    return mockNameSwapProbe();
+  },
+  // gate room
+  gatePrereg: () => req<{ simulated: boolean; label: string; preregistered: Prereg; note: string }>("GET", "/gate/preregistered"),
+  gateLatest: () => req<GateRun>("GET", "/gate/runs/latest"),
+  gateRun: (seeds?: number) => req<GateRun>("POST", "/gate/run", seeds ? { seeds } : {}),
+  gateApprove: (modelId: string) => req<{ model: GateModel }>("POST", `/gate/models/${encodeURIComponent(modelId)}/approve`),
+  // proof
+  issueCredential: (b: { person_id: string; achievement: string; hours?: number | null; skills?: string[] }) =>
+    req<IssuedCredential>("POST", "/credentials", b),
+  ledger: (tamper_seq?: number) => req<LedgerView>("GET", `/ledger/verify${tamper_seq != null ? `?tamper_seq=${tamper_seq}` : ""}`),
 };
+
+/** MOCK (no backend yet): fixed illustrative numbers for the name-swap probe panel. Flagged `mock: true`
+ *  so the UI says so. Replaced automatically once POST /postings/{id}/probe/name-swap exists. */
+export const mockNameSwapProbe = (): NameSwapProbe => ({
+  pairs: 40,
+  blind: { moved: 0, mean_abs_rank_delta: 0 },
+  naive: { moved: 11, mean_abs_rank_delta: 2.4 },
+  mock: true,
+});
