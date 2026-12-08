@@ -1,0 +1,35 @@
+{
+  "@context": [
+    "https://www.w3.org/ns/credentials/v2",
+    "https://purl.imsglobal.org/spec/ob/v3p0/context-3.0.3.json"
+  ],
+  "type": [
+    "VerifiableCredential",
+    "OpenBadgeCredential",
+    "VolunteerCredential"
+  ],
+  "issuer": {
+    "id": "did:web:sevasetu.example"
+  },
+  "validFrom": "2026-12-08T10:00:00.000000+00:00",
+  "credentialSubject": {
+    "id": "did:sevasetu:person-1",
+    "claims": {
+      "achievement": "Ran a food drive",
+      "hours": 120,
+      "skills": [
+        "logistics",
+        "outreach"
+      ],
+      "organiser_org": "org-1"
+    }
+  },
+  "claimsHash": "4d66e409026cb195da783dc52efa05ea1286ea71d6c3619dc09f2f5de48c7944",
+  "id": "urn:sevasetu:cred:58d95b8d1cd712100e6f2af93a3e7199",
+  "proof": {
+    "type": "DataIntegrityProof",
+    "cryptosuite": "sevasetu-ed25519-canonical-json-2026",
+    "verificationMethod": "did:web:sevasetu.example#key-1",
+    "proofValue": "lsZ6n3VIUPnLz7qDx9kqrGq7thhnzEbkZqxwCwpVETh6qEOJpshNeFgNL_Cr95O40Sda89t4qKRJzPPhy5goDg"
+  }
+}

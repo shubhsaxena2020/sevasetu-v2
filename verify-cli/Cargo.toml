@@ -1,0 +1,26 @@
+[package]
+name = "ladder-verify"
+version = "0.1.0"
+edition = "2021"
+description = "Offline verifier for Ladder (sevasetu) credentials; matches backend/src/sevasetu/engines/ledger.py"
+
+[lib]
+name = "ladder_verify"
+path = "src/lib.rs"
+
+[[bin]]
+name = "ladder-verify"
+path = "src/main.rs"
+
+[dependencies]
+base64 = "0.22"
+ed25519-dalek = { version = "2", default-features = false, features = ["std"] }
+serde_json = { version = "1", features = ["arbitrary_precision"] }
+sha2 = "0.10"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"

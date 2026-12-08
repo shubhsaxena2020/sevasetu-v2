@@ -1,0 +1,40 @@
+{
+  "@context": [
+    "https://www.w3.org/ns/credentials/v2",
+    "https://purl.imsglobal.org/spec/ob/v3p0/context-3.0.3.json"
+  ],
+  "type": [
+    "VerifiableCredential",
+    "OpenBadgeCredential",
+    "VolunteerCredential"
+  ],
+  "issuer": {
+    "id": "did:web:sevasetu.example"
+  },
+  "validFrom": "2026-12-08T10:00:00.000000+00:00",
+  "credentialSubject": {
+    "id": "did:sevasetu:person-2",
+    "claims": {
+      "achievement": "सेवा: Café ☃ 😀 \"quoted\" \\ \n tab\t ctl\u0001 del",
+      "hours": 4.0,
+      "ratio": 0.1,
+      "tiny": 1e-05,
+      "huge": 1e+16,
+      "neg": -2.5e-07,
+      "n": 7,
+      "skills": [
+        "ß",
+        "日本語"
+      ],
+      "ключ": 1
+    }
+  },
+  "claimsHash": "47becaa15db8f6dd43f642b65b6eb65e3b705dd852165a2a69a8f22d245b76bd",
+  "id": "urn:sevasetu:cred:d2d27fdb42c8c78297b76128d2b7ce3a",
+  "proof": {
+    "type": "DataIntegrityProof",
+    "cryptosuite": "sevasetu-ed25519-canonical-json-2026",
+    "verificationMethod": "did:web:sevasetu.example#key-1",
+    "proofValue": "EiQEIar9s7IF6qHgEIKFys6ZfL62N3poFVO8tn-wa5tUzVo5zkHavqg6Rcf1z5nq0n6RTRqKd7b-zwgX-wCrBA"
+  }
+}

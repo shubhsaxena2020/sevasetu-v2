@@ -12,5 +12,6 @@ data/cache/
 *.sqlite
 *.dump
 .worktrees/
+target/
 .claude/
 eval_out/
