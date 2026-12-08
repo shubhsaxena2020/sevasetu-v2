@@ -9,12 +9,15 @@ export interface Persona {
   caption: string;
   sub: string;
   role: Role;
+  /** demo only: date of birth, to pre-fill the teen's test Aadhaar QR */
+  dob?: string;
   /** a seeded posting whose owning org this persona acts for */
   orgFromPosting?: string;
 }
 
 export const PERSONAS: Persona[] = [
-  { key: "aarti", label: "Aarti", caption: "Seeker, age 16", sub: "p-aarti", role: "person" },
+  { key: "aarti", label: "Aarti", caption: "Seeker, age 16", sub: "p-aarti", role: "person", dob: "2010-03-14" },
+  { key: "kabir", label: "Kabir", caption: "Seeker, age 17, needs parent approval", sub: "p-50505b5150e040d5be74c9904c2b5417", role: "person", dob: "2009-05-10" },
   { key: "poster", label: "Gomti Reading Circle", caption: "Poster of the freelance gig", sub: "poster-gomti", role: "poster", orgFromPosting: "demo-gig" },
   { key: "organiser", label: "Awadh Code Club", caption: "Organiser", sub: "organiser-awadh", role: "organiser", orgFromPosting: "demo-drive" },
   { key: "admin", label: "Platform admin", caption: "Gate Room and audit", sub: "admin-platform", role: "admin" },

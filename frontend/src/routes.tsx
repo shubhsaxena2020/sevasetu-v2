@@ -1,7 +1,7 @@
 // The route + nav registry. To add a page: create it under src/pages/<area>/, add ONE entry below.
 // `stub: true` shows a "soon" tag in the sidebar. Other agents replace the stub element in place.
 import type { LucideIcon } from "lucide-react";
-import { Compass, Bot, SlidersHorizontal, ClipboardList, BadgeCheck, Users, FlaskConical, ShieldCheck } from "lucide-react";
+import { Compass, Bot, SlidersHorizontal, ClipboardList, BadgeCheck, Users, FlaskConical, ShieldCheck, FileCheck2, ShieldAlert, ScanSearch, UserCheck, UsersRound } from "lucide-react";
 import type { ReactNode } from "react";
 import type { Role } from "./lib/api";
 import Feed from "./pages/seeker/Feed";
@@ -13,6 +13,11 @@ import Passport from "./pages/seeker/Passport";
 import PosterConsole from "./pages/poster/PosterConsole";
 import GateRoom from "./pages/ops/GateRoom";
 import Proof from "./pages/ops/Proof";
+import Tailor from "./pages/seeker/Tailor";
+import Trap from "./pages/seeker/Trap";
+import ResumeLab from "./pages/seeker/ResumeLab";
+import Teen from "./pages/seeker/Teen";
+import TeamAgent from "./pages/organiser/TeamAgent";
 
 export type NavGroup = "Seeker" | "Poster" | "Platform";
 export const NAV_GROUPS: NavGroup[] = ["Seeker", "Poster", "Platform"];
@@ -38,6 +43,13 @@ export const ROUTES: AppRoute[] = [
   { path: "/applications", label: "Applications", icon: ClipboardList, group: "Seeker", roles: ["person"], element: <Applications /> },
   { path: "/applications/:id/coach", label: "Why not selected?", icon: ClipboardList, group: "Seeker", roles: ["person"], nav: false, element: <Coach /> },
   { path: "/passport", label: "Passport", icon: BadgeCheck, group: "Seeker", roles: ["person"], element: <Passport /> },
+  { path: "/tailor", label: "Tailor", icon: FileCheck2, group: "Seeker", roles: ["person"], element: <Tailor /> },
+  { path: "/tailor/:oppId", label: "Tailor", icon: FileCheck2, group: "Seeker", roles: ["person"], nav: false, element: <Tailor /> },
+  { path: "/applications/:id/tailor", label: "Tailor", icon: FileCheck2, group: "Seeker", roles: ["person"], nav: false, element: <Tailor /> },
+  { path: "/trap", label: "The trap", icon: ShieldAlert, group: "Seeker", element: <Trap /> },
+  { path: "/resume-lab", label: "Try your resume", icon: ScanSearch, group: "Seeker", element: <ResumeLab /> },
+  { path: "/parent-approval", label: "Parent approval", icon: UserCheck, group: "Seeker", roles: ["person"], element: <Teen /> },
+  { path: "/teams", label: "Team Agent", icon: UsersRound, group: "Poster", roles: ["organiser"], element: <TeamAgent /> },
   // ---- extension points (stubs, built later) ----
   { path: "/poster", label: "Poster console", icon: Users, group: "Poster", roles: ["poster", "organiser"], element: <PosterConsole /> },
   { path: "/gate", label: "Gate Room", icon: FlaskConical, group: "Platform", roles: ["admin"], element: <GateRoom /> },

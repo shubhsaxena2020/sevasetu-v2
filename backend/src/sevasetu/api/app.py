@@ -23,8 +23,12 @@ def create_app(url: str | None = None, llm: LLM | None = None) -> FastAPI:
         engine.dispose()
 
     app = FastAPI(title="Opportunity marketplace API (working title)", version="0.1.0", lifespan=lifespan)
+<<<<<<< HEAD
     app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173", "http://127.0.0.1:5173",
                                     "http://localhost:5174", "http://127.0.0.1:5174"],
+=======
+    app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173", "http://127.0.0.1:5173", "http://localhost:5175", "http://127.0.0.1:5175"],
+>>>>>>> worktree-agent-a10eb5764f2c0d872
                        allow_methods=["*"], allow_headers=["*"])
 
     @app.exception_handler(IllegalTransition)
