@@ -1,4 +1,4 @@
-"""FastAPI app.  uv run uvicorn sevasetu.api.app:app --port 8000   (OpenAPI docs at /docs)"""
+"""FastAPI app.  uv run uvicorn sevasetu.api.app:app --port 8010   (OpenAPI docs at /docs)"""
 
 from contextlib import asynccontextmanager
 
