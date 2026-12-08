@@ -64,7 +64,7 @@ Do this before declining anyone, so the coach in step 5 can compare Aarti with r
 ### 4. Decline Aarti, with a reason
 
 1. Find the row with alias **C-4608D** (that is `alias("app-demo-gig-p-aarti", 1)`). Scroll down or press its chevron to show its evidence.
-2. Press **Decline**. In the "Decline reason" menu choose **A must-have criterion is missing**.
+2. Press **Decline**. In the menu showing "Reason code (required)" choose **A must-have criterion is missing**.
 3. Press **Confirm decline**. The row says "you chose decline", and the line under the buttons says the reason is
    logged and shown to the applicant.
 
