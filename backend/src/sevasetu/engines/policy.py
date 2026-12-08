@@ -6,6 +6,7 @@ apply, needs_approval, ready_pack (external posting: the human submits) or skip(
 
 import math
 import random
+import re
 from dataclasses import dataclass, field
 from datetime import date, datetime
 
@@ -158,6 +159,16 @@ def run(
         decisions[c.opp.id] = d
         if d.action == "apply":
             passed.append(c)
+    # near-duplicate postings (same title once a trailing " #<n>" is dropped): keep only the best one
+    seen: set[str] = set()
+    for c in sorted(cands, key=lambda c: (-c.ev, c.opp.id)):
+        if decisions[c.opp.id].action not in ("apply", "needs_approval"):
+            continue
+        key = re.sub(r"\s*#\d+\s*$", "", c.opp.title).strip().lower()
+        if key in seen:
+            decisions[c.opp.id] = Decision(c.opp.id, "skip", "similar_to_one_already_chosen", c.ev)
+        seen.add(key)
+    passed = [c for c in passed if decisions[c.opp.id].action == "apply"]
     # per-org caps inside one run: keep only the best-EV candidates each org still has room for
     left: dict[str, int] = {}
     eligible = []

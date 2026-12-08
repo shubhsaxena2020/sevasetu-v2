@@ -139,6 +139,7 @@ export interface TeamsResult {
   teams: string[][];
   explanations: TeamExplanation[];
   unplaced: string[];
+  unplaced_reasons?: Record<string, string>;
   status: string;
 }
 
