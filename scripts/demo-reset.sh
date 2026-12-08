@@ -26,27 +26,33 @@ fi
 
 pg() { docker compose -f "$root/infra/docker-compose.yml" exec -T db "$@"; }
 
-echo "[1/6] database container"
+echo "[1/8] database container"
 pg pg_isready -U sevasetu -q
 
-echo "[2/6] recreate database $db"
+echo "[2/8] recreate database $db"
 pg psql -U sevasetu -d postgres -q -v ON_ERROR_STOP=1 \
   -c "DROP DATABASE IF EXISTS \"$db\" WITH (FORCE)" -c "CREATE DATABASE \"$db\""
 
-echo "[3/6] restore seed dump"
+echo "[3/8] restore seed dump"
 pg pg_restore -U sevasetu -d "$db" --no-owner --exit-on-error < "$dump"
 
 source "$root/scripts/dev-env.sh"
 export DATABASE_URL="${DATABASE_URL%/*}/$db"
 
-echo "[4/6] demo patch"
+echo "[4/8] migrate to head (the dump is at 0002)"
+(cd "$root/backend" && uv run alembic upgrade head >/dev/null)
+
+echo "[5/8] demo patch"
 (cd "$root/backend" && uv run python -m sevasetu.seed.patch >/dev/null)
 
-echo "[5/6] ledger history"
+echo "[6/8] projects: v3 orgs, ~800 projects, demo beats"
+(cd "$root/backend" && uv run python -m sevasetu.seed.projects)
+
+echo "[7/8] ledger history"
 (cd "$root/backend" && uv run python -m sevasetu.seed.ledger_history >/dev/null)
 
 if [[ -z "$skip_gate" ]]; then
-  echo "[6/6] gate room run (about a minute)"
+  echo "[8/8] gate room run (about a minute)"
   (cd "$root/backend" && uv run python -m sevasetu.seed.gate_run >/dev/null)
 fi
 
