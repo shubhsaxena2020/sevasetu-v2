@@ -33,8 +33,8 @@ function PersonaSwitcher() {
     if (next && !routesFor(next.role).some((r) => matchPath(r.path, pathname))) navigate(homeFor(next.role));
   };
   return (
-    <div className="rounded-xl border border-line bg-paper/60 p-2" role="radiogroup" aria-label="Demo persona">
-      <div className="px-2 pb-1.5 pt-1 text-[11px] font-bold uppercase tracking-wider text-faint">Viewing as</div>
+    <div className="rounded-xl border border-line bg-paper/60 p-1.5" role="radiogroup" aria-label="Demo persona">
+      <div className="px-2 pb-1 pt-0.5 text-[11px] font-bold uppercase tracking-wider text-faint">Viewing as</div>
       {PERSONAS.map((p) => {
         const on = p.key === persona.key;
         return (
@@ -44,14 +44,14 @@ function PersonaSwitcher() {
             aria-checked={on}
             onClick={() => pick(p.key)}
             className={cx(
-              "flex w-full cursor-pointer items-center gap-3 rounded-lg px-2 py-2 text-left transition-colors",
+              "flex w-full cursor-pointer items-center gap-3 rounded-lg px-2 py-1 text-left transition-colors",
               on ? "bg-surface shadow-sm ring-1 ring-line" : "hover:bg-surface/70",
             )}
           >
-            <span className={cx("grid size-8 shrink-0 place-items-center rounded-full text-xs font-bold", on ? "bg-accent text-white" : "bg-line text-muted")}>{initials(p.label)}</span>
+            <span className={cx("grid size-7 shrink-0 place-items-center rounded-full text-xs font-bold", on ? "bg-accent text-white" : "bg-line text-muted")}>{initials(p.label)}</span>
             <span className="min-w-0 flex-1">
               <span className="block truncate text-sm font-bold">{p.label}</span>
-              <span className="block truncate text-xs text-muted">{p.caption}</span>
+              {on && <span className="block truncate text-xs text-muted">{p.caption}</span>}
             </span>
             {on && <Check className="size-4 text-accent" />}
           </button>
@@ -66,13 +66,13 @@ export default function Layout() {
   const groups = NAV_GROUPS.map((g) => ({ g, items: routesFor(persona.role).filter((r) => r.group === g && r.nav !== false) })).filter((x) => x.items.length);
   return (
     <div className="flex min-h-full">
-      <aside className="sticky top-0 hidden h-screen w-72 shrink-0 flex-col gap-6 border-r border-line bg-surface px-4 py-6 lg:flex">
+      <aside className="sticky top-0 hidden h-screen w-72 shrink-0 flex-col gap-4 border-r border-line bg-surface px-4 py-5 lg:flex">
         <Wordmark />
         <PersonaSwitcher />
-        <nav className="flex-1 space-y-5 overflow-y-auto" aria-label="Main">
+        <nav className="flex-1 space-y-3 overflow-y-auto" aria-label="Main">
           {groups.map(({ g, items }) => (
             <div key={g}>
-              <div className="px-3 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-faint">{g}</div>
+              <div className="px-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-faint">{g}</div>
               <ul className="space-y-0.5">
                 {items.map((r) => (
                   <li key={r.path}>
@@ -80,7 +80,7 @@ export default function Layout() {
                       to={r.path}
                       className={({ isActive }) =>
                         cx(
-                          "flex items-center gap-3 rounded-lg px-3 py-2.5 text-[15px] font-semibold transition-colors",
+                          "flex items-center gap-3 rounded-lg px-3 py-1.5 text-[15px] font-semibold transition-colors",
                           isActive ? "bg-accent-soft text-accent-dark" : "text-muted hover:bg-paper hover:text-ink",
                         )
                       }
