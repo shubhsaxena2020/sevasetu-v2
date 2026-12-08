@@ -1,0 +1,6 @@
+{
+  "name": "volunteer-verify",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node --test test/vectors.test.mjs" }
+}
