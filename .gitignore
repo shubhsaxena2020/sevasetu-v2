@@ -10,3 +10,5 @@ dist/
 data/raw/
 data/cache/
 *.sqlite
+*.dump
+.worktrees/
