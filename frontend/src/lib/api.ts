@@ -373,14 +373,14 @@ export interface LedgerView {
   entries: { seq: number; kind: string; entry_hash: string; ts: string }[];
 }
 
-/** Name-swap probe: how many candidates move rank when only the name is swapped. */
+/** Name-swap probe: how many candidates move rank when name, gender and college are swapped. */
+export interface ProbeSideOut { moved: number; mean_abs_rank_delta: number; max_rank_delta: number }
 export interface NameSwapProbe {
   pairs: number;
-  blind: { moved: number; mean_abs_rank_delta: number };
-  naive: { moved: number; mean_abs_rank_delta: number };
-  /** true when the numbers come from mockNameSwapProbe, not the backend */
-  mock: boolean;
+  blind: ProbeSideOut;
+  naive: ProbeSideOut;
 }
+interface ProbeSideRaw { applicants_moved: number; mean_rank_delta: number; max_rank_delta: number }
 
 export interface SearchParams {
   q?: string;
@@ -429,15 +429,12 @@ export const api = {
   rank: (id: string) => req<RankingOut>("POST", `/postings/${encodeURIComponent(id)}/rank`),
   decide: (id: string, alias: string, action: DecisionAction, reason_code?: string) =>
     req<DecisionOut>("POST", `/postings/${encodeURIComponent(id)}/candidates/${encodeURIComponent(alias)}/decision`, { action, reason_code }),
-  /** Real endpoint if the backend has it; otherwise the clearly named mock below. */
   nameSwapProbe: async (id: string): Promise<NameSwapProbe> => {
-    try {
-      const r = await req<Partial<NameSwapProbe>>("POST", `/postings/${encodeURIComponent(id)}/probe/name-swap`);
-      if (r?.blind && r?.naive) return { ...(r as NameSwapProbe), mock: false };
-    } catch (e) {
-      if (!(e instanceof ApiError) || ![404, 405].includes(e.status)) throw e;
-    }
-    return mockNameSwapProbe();
+    const r = await req<{ n: number; blind: ProbeSideRaw; naive_baseline: ProbeSideRaw }>(
+      "POST", `/postings/${encodeURIComponent(id)}/probe/name-swap`);
+    const side = (x: ProbeSideRaw): ProbeSideOut =>
+      ({ moved: x.applicants_moved, mean_abs_rank_delta: x.mean_rank_delta, max_rank_delta: x.max_rank_delta });
+    return { pairs: r.n, blind: side(r.blind), naive: side(r.naive_baseline) };
   },
   // gate room
   gatePrereg: () => req<{ simulated: boolean; label: string; preregistered: Prereg; note: string }>("GET", "/gate/preregistered"),
@@ -449,12 +446,3 @@ export const api = {
     req<IssuedCredential>("POST", "/credentials", b),
   ledger: (tamper_seq?: number) => req<LedgerView>("GET", `/ledger/verify${tamper_seq != null ? `?tamper_seq=${tamper_seq}` : ""}`),
 };
-
-/** MOCK (no backend yet): fixed illustrative numbers for the name-swap probe panel. Flagged `mock: true`
- *  so the UI says so. Replaced automatically once POST /postings/{id}/probe/name-swap exists. */
-export const mockNameSwapProbe = (): NameSwapProbe => ({
-  pairs: 40,
-  blind: { moved: 0, mean_abs_rank_delta: 0 },
-  naive: { moved: 11, mean_abs_rank_delta: 2.4 },
-  mock: true,
-});

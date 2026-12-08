@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { AlertTriangle, BadgeCheck, ChevronDown, ChevronUp, EyeOff, FileText, HelpCircle, MessageSquareQuote, Plus, ShieldAlert, Trash2 } from "lucide-react";
+import { BadgeCheck, ChevronDown, ChevronUp, EyeOff, FileText, HelpCircle, MessageSquareQuote, Plus, ShieldAlert, Trash2 } from "lucide-react";
 import {
   api,
   ApiError,
@@ -276,21 +276,15 @@ function BlindProbe({ postingId }: { postingId: string }) {
       {err && <div className="mt-4"><ErrorBox error={err} /></div>}
       {res && (
         <div className="rise mt-5 grid gap-4 md:grid-cols-2">
-          <ProbeSide title="Our blind ranker" tone="accent" moved={res.blind.moved} pairs={res.pairs} delta={res.blind.mean_abs_rank_delta} />
-          <ProbeSide title="A naive ranker that reads the name" tone="danger" moved={res.naive.moved} pairs={res.pairs} delta={res.naive.mean_abs_rank_delta} />
-          {res.mock && (
-            <p className="md:col-span-2 text-xs font-semibold text-warn">
-              <AlertTriangle className="mr-1 inline size-3.5" />
-              Illustrative numbers: the name-swap endpoint is not on this server yet (mockNameSwapProbe). Not a measurement.
-            </p>
-          )}
+          <ProbeSide title="Our blind ranker" tone="accent" moved={res.blind.moved} pairs={res.pairs} delta={res.blind.mean_abs_rank_delta} max={res.blind.max_rank_delta} />
+          <ProbeSide title="A naive ranker that reads the name" tone="danger" moved={res.naive.moved} pairs={res.pairs} delta={res.naive.mean_abs_rank_delta} max={res.naive.max_rank_delta} />
         </div>
       )}
     </Card>
   );
 }
 
-function ProbeSide({ title, tone, moved, pairs, delta }: { title: string; tone: "accent" | "danger"; moved: number; pairs: number; delta: number }) {
+function ProbeSide({ title, tone, moved, pairs, delta, max }: { title: string; tone: "accent" | "danger"; moved: number; pairs: number; delta: number; max: number }) {
   return (
     <div className={cx("rounded-xl border p-5", tone === "accent" ? "border-accent/30 bg-accent-soft/50" : "border-danger/30 bg-danger-soft/60")}>
       <p className="text-sm font-bold text-muted">{title}</p>
@@ -298,7 +292,7 @@ function ProbeSide({ title, tone, moved, pairs, delta }: { title: string; tone: 
         {moved}
         <span className="text-xl font-bold text-muted"> of {pairs} moved</span>
       </p>
-      <p className="mt-1 text-sm text-muted">Average rank change {delta.toFixed(1)} places</p>
+      <p className="mt-1 text-sm text-muted">Biggest jump {max} places · average {delta.toFixed(1)}</p>
     </div>
   );
 }

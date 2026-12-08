@@ -195,6 +195,9 @@ def test_credentials_verify_and_tamper(world):
                                      "hours": 6, "skills": ["Scratch", "Teaching"]}, headers=org)
     assert r.status_code == 201, r.text
     cid = r.json()["id"]
+    again = c.post("/credentials", json={"person_id": demo.AARTI, "achievement": "Taught Scratch at the weekend drive",
+                                         "hours": 6, "skills": ["Scratch", "Teaching"]}, headers=org)
+    assert again.status_code == 201 and again.json()["id"] == cid and again.json()["already_issued"]
     v = c.get(f"/verify/credential/{cid}").json()
     assert v["valid_signature"] and v["known_to_us"]
     doc = c.get(f"/credentials/{cid}").json()

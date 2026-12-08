@@ -43,6 +43,12 @@ def issue(body: IssueIn, db: DB, caller: Caller) -> dict:
     claims = {"achievement": body.achievement, "hours": body.hours, "skills": body.skills,
               "organiser_org": caller.org_id}
     cred, doc = ledger.issue(claims, f"did:sevasetu:{p.id}", ISSUER, body.type, key, clock.now())
+    if (old := db.get(m.CredentialRow, cred.id)) is not None:
+        # The same contribution confirmed twice (the demo clock is pinned, so ids repeat): return the original.
+        fact = db.scalars(select(m.Fact).where(m.Fact.evidence_ref == old.id)).first()
+        return {"id": old.id, "ledger_seq": old.ledger_seq, "fact_id": fact.id if fact else None,
+                "verify_url": f"/verify/credential/{old.id}", "issuer_key": ledger.public_b64u(key),
+                "production_key": production_key, "already_issued": True}
     entry = ledger_append(db, LedgerKind.credential, ledger.sha256_hex(ledger.canonical(
         {"credential_id": cred.id, "claims_hash": cred.claims_hash})))
     db.add(m.CredentialRow(id=cred.id, subject_did=cred.subject_did, person_id=p.id, issuer=ISSUER, type=body.type,
