@@ -12,3 +12,4 @@ data/cache/
 *.sqlite
 *.dump
 .worktrees/
+.claude/
