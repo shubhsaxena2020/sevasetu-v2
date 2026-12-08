@@ -5,6 +5,7 @@ is deliberately simple and inspectable; ESCO links come later.
 """
 
 import re
+from functools import lru_cache
 
 import numpy as np
 
@@ -40,7 +41,12 @@ _RX = {f: re.compile("|".join(_pat(k) for k in kws), re.I) for f, kws in FAMILIE
 
 
 def families_of(skill: str) -> list[str]:
-    return [f for f, rx in _RX.items() if rx.search(skill)]
+    return list(_families(skill))
+
+
+@lru_cache(maxsize=65536)  # the agent compares the same few thousand skill strings many times per run
+def _families(skill: str) -> tuple[str, ...]:
+    return tuple(f for f, rx in _RX.items() if rx.search(skill))
 
 
 def vector(skills: list[str]) -> np.ndarray:

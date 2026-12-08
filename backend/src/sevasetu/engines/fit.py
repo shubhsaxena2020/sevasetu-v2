@@ -7,6 +7,7 @@ carries more weight, so two design postings no longer tie just because they shar
 """
 
 import re
+from functools import lru_cache
 
 import numpy as np
 
@@ -17,16 +18,32 @@ _TOK = re.compile(r"[a-z0-9+#]+")
 _STOP = {"and", "the", "for", "with", "basic", "intern", "junior", "senior", "new", "work", "skills", "skill"}
 
 
-def _stems(text: str) -> set[str]:
-    return {t[:5] for t in _TOK.findall(text.lower()) if len(t) >= 3 and t not in _STOP}
+@lru_cache(maxsize=65536)
+def _stems(text: str) -> frozenset[str]:
+    return frozenset(t[:5] for t in _TOK.findall(text.lower()) if len(t) >= 3 and t not in _STOP)
+
+
+def _whole(needle: str, hay: str) -> bool:
+    """needle occurs in hay as a whole phrase (no word character on either side); no regex compile."""
+    i = hay.find(needle)
+    while i != -1:
+        j = i + len(needle)
+        if (i == 0 or not hay[i - 1].isalnum() and hay[i - 1] != "_") and            (j == len(hay) or not hay[j].isalnum() and hay[j] != "_"):
+            return True
+        i = hay.find(needle, i + 1)
+    return False
 
 
 def skill_match(skill: str, profile: list[str]) -> float:
-    s = skill.lower().strip()
-    exact = re.compile(rf"(?<!\w){re.escape(s)}(?!\w)")
+    return _skill_match(skill, tuple(profile))
+
+
+@lru_cache(maxsize=65536)  # an agent run scores thousands of postings against one profile
+def _skill_match(skill: str, profile: tuple[str, ...]) -> float:
+    needle = skill.lower().strip()
     want, best = _stems(skill), 0.0
     for p in profile:
-        if exact.search(p.lower()):
+        if needle and _whole(needle, p.lower()):
             return 1.0
         have = _stems(p)
         if want and want <= have:
@@ -46,6 +63,13 @@ def overlap(profile: list[str], skills: list[str]) -> float:
 
 
 def fit(profile: list[str], skills: list[str], title: str) -> float:
-    family = float(np.dot(vector(profile), vector(list(skills) + [title])))
+    family = float(np.dot(_vec(tuple(profile)), _vec(tuple(skills) + (title,))))
     # postings without a skills list (most licensed feeds) are matched on their title words instead
     return round(W_FAMILY * family + W_OVERLAP * overlap(profile, list(skills) or [title]), 3)
+
+
+@lru_cache(maxsize=16384)
+def _vec(skills: tuple[str, ...]) -> np.ndarray:
+    v = vector(list(skills))
+    v.flags.writeable = False  # shared across calls
+    return v
