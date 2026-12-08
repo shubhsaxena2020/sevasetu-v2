@@ -198,7 +198,7 @@ def run(
     now: datetime,
     seed: int = 0,
 ) -> dict:
-    """One agent pass. Returns the digest: applied, needs approval, ready packs and every skip."""
+    """One agent pass. Returns the digest: applied, needs approval, interview suggested, teen suggested and every skip."""
     passed: list[Candidate] = []
     decisions: dict[str, Decision] = {}
     for c in cands:
@@ -209,7 +209,7 @@ def run(
     # near-duplicate postings (same title once a trailing " #<n>" is dropped): keep only the best one
     seen: set[str] = set()
     for c in sorted(cands, key=lambda c: (-c.ev, c.opp.id)):
-        if decisions[c.opp.id].action not in ("apply", "needs_approval"):
+        if decisions[c.opp.id].action == "skip":
             continue
         key = re.sub(r"\s*#\d+\s*$", "", c.opp.title).strip().lower()
         if key in seen:
@@ -239,11 +239,22 @@ def run(
     for c in passed:
         if c.opp.id not in picked_ids and decisions[c.opp.id].action == "apply":
             decisions[c.opp.id] = Decision(c.opp.id, "skip", "budget_lower_value", c.ev)
+    # suggestions for the human to act on are not auto-applications, so the daily and per-poster caps do not apply;
+    # a week's worth at most, best first, so the digest stays readable
+    shown = 0
+    for c in sorted(cands, key=lambda c: (-c.ev, c.opp.id)):
+        if decisions[c.opp.id].action not in APPROVAL_ACTIONS:
+            continue
+        if shown >= max(mandate.cap_weekly, 1):
+            decisions[c.opp.id] = Decision(c.opp.id, "skip", "budget_lower_value", c.ev)
+        else:
+            shown += 1
     by = lambda a: [d for d in decisions.values() if d.action == a]  # noqa: E731
     return {
         "policy_version": POLICY_VERSION,
         "applied": by("apply"),
         "needs_approval": by("needs_approval"),
-        "ready_pack": by("ready_pack"),
+        "interview_suggested": by("interview_suggested"),
+        "teen_suggested": by("teen_suggested"),
         "skipped": by("skip"),
     }
