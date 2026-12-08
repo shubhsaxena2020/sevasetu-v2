@@ -59,4 +59,11 @@ def coverage_gaps(db: DB, caller: Caller) -> dict:
                              .group_by(m.Person.district)).all())
     places = [(r.city, r.district, r.remote) for r in db.execute(
         select(m.Opportunity.city, m.Opportunity.district, m.Opportunity.remote).where(*_open_filter())).all()]
-    return {"label": LABEL, **coverage.compute(people, places)}
+    interested = dict(db.execute(select(func.unnest(m.Person.interests).label("c"), func.count())
+                                 .group_by("c")).all())
+    open_by_cause = dict(db.execute(select(m.Opportunity.cause_area, func.count())
+                                    .where(*_open_filter(), m.Opportunity.cause_area.is_not(None),
+                                           func.cardinality(m.Opportunity.review_flags) == 0)
+                                    .group_by(m.Opportunity.cause_area)).all())
+    return {"label": LABEL, **coverage.compute(people, places),
+            "by_cause": coverage.by_cause(interested, open_by_cause)}

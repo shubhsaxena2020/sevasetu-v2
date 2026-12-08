@@ -10,6 +10,8 @@ const TITLES = {
   invalid: "Not a certificate",
 };
 
+const KINDS = { government: "Government body", ngo: "NGO", institution: "Institution", company: "Company", individual: "Individual" };
+
 function el(tag, text, cls) {
   const e = document.createElement(tag);
   if (text !== undefined) e.textContent = text;
@@ -49,6 +51,8 @@ function render(r) {
     const c = d.claims || {};
     row(dl, "Achievement", c.achievement);
     row(dl, "Hours", c.hours);
+    if (c.teamRole) row(dl, "Team role", c.teamRole);
+    if (c.confirmedBy) row(dl, "Confirmed by", `${KINDS[c.confirmedBy.kind] || c.confirmedBy.kind || "a poster"} (${c.confirmedBy.verified ? "verified" : "not verified"})`);
     if (Array.isArray(c.skills) && c.skills.length) {
       const ul = el("ul", undefined, "skills");
       for (const s of c.skills) ul.append(el("li", String(s)));

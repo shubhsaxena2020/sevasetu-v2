@@ -31,6 +31,24 @@ def norm(name: str | None) -> str | None:
     return None if n in NO_PLACE else n
 
 
+def by_cause(interested: dict[str, int], open_projects: dict[str, int]) -> dict:
+    """Volunteers interested vs open projects per cause area. Causes with fewer than MIN_PEOPLE interested
+    volunteers are counted, not listed (same k-anonymity rule as the district view)."""
+    rows, small = [], 0
+    for cause, n in interested.items():
+        if n < MIN_PEOPLE:
+            small += 1
+            continue
+        opps = open_projects.get(cause, 0)
+        per100 = round(100 * opps / n, 1)
+        rows.append({"cause": cause, "volunteers": n, "projects": opps, "projects_per_100_volunteers": per100,
+                     "flag": "gap" if per100 < GAP_BELOW else "ok"})
+    rows.sort(key=lambda r: (r["projects_per_100_volunteers"], -r["volunteers"], r["cause"]))
+    return {"rows": rows, "min_people": MIN_PEOPLE, "gap_below": GAP_BELOW, "causes_total": len(interested),
+            "causes_shown": len(rows), "causes_suppressed": small,
+            "projects_without_a_listed_cause": sum(n for c, n in open_projects.items() if c not in interested)}
+
+
 def compute(people_by_district: dict[str, int], posting_places: list[tuple[str | None, str | None, bool]]) -> dict:
     """people_by_district: district -> seekers. posting_places: (city, district, remote) per open posting."""
     area_opps: Counter = Counter()

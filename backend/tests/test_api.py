@@ -241,7 +241,9 @@ def test_credential_public_verify_url(world, monkeypatch):
     assert url.startswith("https://verify.test/#c=")
     frag = url.split("#c=", 1)[1]
     assert "=" not in frag and "+" not in frag and "/" not in frag
-    assert json.loads(base64.urlsafe_b64decode(frag + "=" * (-len(frag) % 4))) == c.get(f"/credentials/{cid}").json()
+    shown = {k: v for k, v in c.get(f"/credentials/{cid}").json().items()
+             if k not in ("confirmed_by", "assurance", "team_role", "hours")}  # v3 extras sit beside the signed doc
+    assert json.loads(base64.urlsafe_b64decode(frag + "=" * (-len(frag) % 4))) == shown
     assert c.get(f"/credentials/{cid}/public-url").json()["public_verify_url"] == url
     assert c.post("/credentials", json=body, headers=org).json()["public_verify_url"] == url  # repeat issue
     assert c.get("/credentials/nope/public-url").status_code == 404
