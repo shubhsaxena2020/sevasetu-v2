@@ -84,8 +84,25 @@ def _solve(members, spec: TeamSpec, n_teams, organiser_led, prior: dict[str, int
         teams.append(ids)
         expl.append({"roles": roles, "language": lang, "skills": sorted({s for i in ids for s in by_id[i].skills})})
     placed = {i for team in teams for i in team}
-    return {"teams": teams, "explanations": expl, "unplaced": [m.id for m in ms if m.id not in placed],
+    unplaced = [m.id for m in ms if m.id not in placed]
+    reasons = {i: _why_unplaced(by_id[i], teams, expl, by_id, spec, organiser_led) for i in unplaced}
+    return {"teams": teams, "explanations": expl, "unplaced": unplaced, "unplaced_reasons": reasons,
             "status": solver.status_name(status)}
+
+
+def _why_unplaced(m: Member, teams, expl, by_id, spec: TeamSpec, organiser_led: bool) -> str:
+    """The first rule that stops this person joining any team that was formed."""
+    if not teams:
+        return "no team could be formed"
+    same_lang = [i for i, e in enumerate(expl) if e["language"] in m.languages]
+    if not same_lang:
+        return "shares no language with any team"
+    ok_age = [i for i in same_lang if organiser_led or all((by_id[x].age < 18) == (m.age < 18) for x in teams[i])]
+    if not ok_age:
+        return "under-18 rule: no team they could join without mixing under-18s and adults"
+    if all(len(teams[i]) >= spec.max for i in ok_age):
+        return f"the teams they could join are full (max {spec.max})"
+    return "no better fit found"
 
 
 def form_teams(members: list[Member], spec: TeamSpec, n_teams: int | None = None,

@@ -212,14 +212,16 @@ export default function TeamAgent() {
                   {res.unplaced.length > 0 && (
                     <>
                       <p className="text-sm font-bold uppercase tracking-wider text-muted">Not placed</p>
-                      <p className="mt-0.5 text-sm text-muted">No team would still have every role, a shared language and the under-18 rule.</p>
-                      <div className="mt-2 flex flex-wrap gap-1.5">
+                      <ul className="mt-2 space-y-1.5">
                         {res.unplaced.map((id) => (
-                          <Badge key={id}>
-                            {nameOf(id)}, {BY_ID.get(id)?.age}
-                          </Badge>
+                          <li key={id} className="flex flex-wrap items-center gap-2 text-sm">
+                            <Badge>
+                              {nameOf(id)}, {BY_ID.get(id)?.age}
+                            </Badge>
+                            <span className="text-muted">{res.unplaced_reasons?.[id] ?? "no team fit every rule"}</span>
+                          </li>
                         ))}
-                      </div>
+                      </ul>
                     </>
                   )}
                 </Card>

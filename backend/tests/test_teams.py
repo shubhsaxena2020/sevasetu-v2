@@ -80,3 +80,12 @@ def test_forty_members_fast():
     fixed = repair(res["teams"], leaver, ms, SPEC)
     assert time.perf_counter() - t0 < 1.5
     assert_valid(fixed, [x for x in ms if x.id != leaver])
+
+
+def test_unplaced_people_get_a_reason():
+    ms = [m("a"), m("b", roles=("design",)), m("c"), m("d"), m("e"), m("f", langs=("hi",))]  # five share a language, max 4
+    res = form_teams(ms, SPEC, n_teams=1)
+    reasons = res["unplaced_reasons"]
+    assert set(reasons) == set(res["unplaced"]) and "f" in reasons
+    assert "language" in reasons["f"]
+    assert any("full" in r for i, r in reasons.items() if i != "f")
