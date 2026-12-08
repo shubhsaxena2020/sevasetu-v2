@@ -218,14 +218,18 @@ def naive_baseline(person_id: str, facts: list[Fact], opp: Opportunity, *, skill
     gaps = missing_skills(facts, opp) or list(opp.skills[:1])
     lines = [f"2 years of hands-on {g} experience; led a team to ship 3 {g} apps" for g in gaps]
     lines += [f.value for f in _rank(facts, opp)[:2]]
-    out, invented = [], []
+    canon = {sk.lower(): sk for sk in opp.skills}  # the posting's own casing wins
+    out, invented = [], {}
     for text in lines:
         r = check_bullet(text, all_ids, by_id, person_id, vocab, set(org_vocab))
         flagged = [{"kind": v.kind, "token": v.token} for v in r.violations]
         out.append({"text": text, "fact_ids": all_ids, "flagged": not r.ok, "violations": flagged})
-        invented += [v["token"] for v in flagged if v["kind"] == "skill"]
+        for v in flagged:  # only real skills: the posting's own, or ones the skill taxonomy recognises
+            k = v["token"].lower()
+            if v["kind"] == "skill" and (k in canon or families_of(v["token"])):
+                invented.setdefault(k, canon.get(k, v["token"]))
     return {"label": "Plain AI (naive baseline, no verification)", "bullets": out,
-            "invented_skills": sorted(set(invented)), "unsupported": sum(b["flagged"] for b in out)}
+            "invented_skills": sorted(invented.values()), "unsupported": sum(b["flagged"] for b in out)}
 
 
 def trap(llm: LLM | None, person_id: str, facts: list[Fact], opp: Opportunity, *, skill_vocab: set[str],

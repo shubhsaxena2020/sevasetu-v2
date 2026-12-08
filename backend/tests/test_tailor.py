@@ -92,6 +92,18 @@ def test_trap_naive_invents_react_ours_refuses_and_points_to_a_way_to_earn_it():
     assert earn[0]["opportunity_id"] in {"demo-hack", "demo-drive"} and ours["gaps"][0]["claimed"] is False
 
 
+def test_trap_verdict_lists_only_real_skills_deduped_case_insensitively():
+    # the DB-wide skill vocabulary carries junk tokens and case variants of real skills
+    vocab = VOCAB | {"experience", "team", "css", "javascript"}
+    t = tailor.trap(None, demo.AARTI, AARTI, POSTINGS["demo-react"], skill_vocab=vocab, org_vocab=ORGS,
+                    catalog=list(POSTINGS.values()), age=16)
+    inv = t["naive"]["invented_skills"]
+    assert len(inv) == len({s.lower() for s in inv})
+    assert not {s.lower() for s in inv} & {"experience", "team"}
+    assert {"React", "JavaScript", "CSS"} <= set(inv)
+    assert "experience" not in t["verdict"]
+
+
 def test_other_peoples_facts_cannot_be_cited():
     stranger = Fact(id="f-x", person_id="someone-else", kind=FactKind.skill, value="React",
                     source=FactSource.document)
@@ -198,6 +210,17 @@ def world(raw, tmp_path_factory):
 def auth(client):
     t = client.post("/auth/demo-token", json={"sub": demo.AARTI, "role": "person"}).json()["token"]
     return {"Authorization": f"Bearer {t}"}
+
+
+@api
+def test_tailor_catalog_is_limited_and_vocab_cached(world):
+    from sevasetu.api.routes import tailor as route
+
+    with world.app.state.sessionmaker() as db:
+        cat = route._earn_catalog(db)
+        assert cat and {o.type for o in cat} <= tailor.EARN_TYPES
+        a, b = route._vocab(db), route._vocab(db)
+        assert a[0] is b[0] and a[1] is b[1]  # second call is served from the cache
 
 
 @api

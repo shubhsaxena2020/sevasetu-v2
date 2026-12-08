@@ -34,11 +34,13 @@ def fact(row: m.Fact) -> Fact:
 def consent(row: m.Consent | None) -> Consent | None:
     if row is None:
         return None
+    # a pending consent only has the parent's email so far; full evidence exists once the parent decided
+    ev = {k: v for k, v in (row.evidence or {}).items() if k in ConsentEvidence.model_fields}
+    full = ev if ConsentEvidence.model_fields.keys() <= ev.keys() else None
     return Consent(id=row.id, teen_id=row.teen_id, status=row.status, requested_at=row.requested_at,
                    parent_check=AadhaarCheck(**row.parent_check) if row.parent_check else None,
                    teen_check=AadhaarCheck(**row.teen_check) if row.teen_check else None,
-                   evidence=ConsentEvidence(**{k: v for k, v in row.evidence.items() if k in
-                                               ConsentEvidence.model_fields}) if row.evidence else None,
+                   evidence=ConsentEvidence(**full) if full else None,
                    ledger_seq=row.ledger_seq, withdrawn_at=row.withdrawn_at)
 
 

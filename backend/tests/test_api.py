@@ -230,3 +230,15 @@ def test_guard_endpoints(world, tmp_path):
         r = c.post("/guard/scan-pdf", files={"file": ("a.pdf", f, "application/pdf")}).json()
     assert r["hostile"] and "hidden_text_color" in r["flags"]
     assert c.post("/guard/scan-pdf", files={"file": ("a.pdf", b"hello", "application/pdf")}).status_code == 415
+
+
+def test_me_survives_a_pending_consent_and_accepts_test_tld_email(world):
+    b, c, _ = world
+    teen = [p for p in b.people if p.consent is not None and p.consent.status.value == "pending"][-1]
+    h = tok(c, teen.person.id)
+    r = c.post("/consents", json={"parent_email": "parent@example.test"}, headers=h)
+    assert r.status_code == 201, r.text
+    me = c.get("/me", headers=h)
+    assert me.status_code == 200, me.text
+    assert me.json()["consent"]["status"] == "pending" and not me.json()["can_apply"]
+    assert c.post("/consents", json={"parent_email": "not-an-email"}, headers=h).status_code == 422
