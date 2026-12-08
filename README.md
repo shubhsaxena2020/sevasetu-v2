@@ -1,12 +1,13 @@
-# Ladder (working title; repo `sevasetu-v2`)
+# SevaSetu (repo `sevasetu-v2`)
 
-A youth opportunity ladder for people aged 15 and over. One schema and one engine cover seven kinds of
-opportunity: volunteering, hackathons, competitions, learning, freelance work, internships and jobs.
-The lower rungs (volunteering, hackathons, competitions) are where a young person with an empty resume
-earns proof: organiser-confirmed hours become a signed credential anyone can check. The upper rungs
-(freelance, internships, jobs) are where that proof is spent, by a Career Agent that applies for you
-under rules you set and cannot claim anything your verified facts do not support. On the other side, a
-Ranking Agent helps posters shortlist blind, with cited evidence, and never declines anyone itself.
+**Do the work. Keep the proof.** SevaSetu is an independent site where anyone can post a **project** (a
+government body, an NGO, a school or college, a company, or an individual) and young people aged 15 and over
+find, join and finish it. A project is unpaid (volunteering), carries a stipend, or is paid, with the amount
+stated up front. Matching uses the four things UC16 names: skills, interests (cause areas), availability and
+location. Every finished project leaves the volunteer with poster-confirmed hours and a signed credential that
+names who confirmed it, which anyone can check by QR. A Career Agent finds projects and prepares applications
+under rules the volunteer sets and cannot claim anything their facts do not support; a Ranking Agent helps
+posters shortlist blind and never declines anyone itself; a Team Agent forms teams with roles.
 
 Built for AI Kaushal 2026 (InMobi, UC16: AI Youth Volunteer and Community Project Matcher, IIIT Lucknow).
 All people, organisations and applications in the demo are synthetic.
@@ -22,25 +23,25 @@ All people, organisations and applications in the demo are synthetic.
 
 ## 60-second demo walkthrough
 
-The full 3-minute script, with every on-screen label checked against the frontend, is in
-[docs/DEMO-RUNBOOK.md](docs/DEMO-RUNBOOK.md). The short version:
+The full click path is in [docs/DEMO-RUNBOOK.md](docs/DEMO-RUNBOOK.md); the plain-words story for the team is
+in [PR.md](PR.md). The short version:
 
-1. **Blind ranking (poster console).** 40 applicants for a freelance gig are ranked with evidence quotes.
-   A banner shows one resume with hidden text aimed at the ranker: it is held, and its score came from the
-   visible text only. "Run name-swap probe": our ranker moves nobody; a deliberately leaky baseline moves
-   most of the pool.
-2. **Human decides.** The poster shortlists five and declines one, choosing a required reason code. The
+1. **Blind ranking (poster).** Gomti Reading Circle, a verified NGO, posted a stipend project (Rs 3,000) with 40
+   applicants. They are ranked with evidence quotes; one resume with hidden text aimed at the ranker is held.
+   "Run name-swap probe": our ranker moves nobody; a deliberately leaky baseline moves most of the pool.
+2. **Human decides.** The poster shortlists five and declines Aarti (16) with a required reason code. The
    agent only recommends.
-3. **Coach (as the declined applicant, Aarti, 16).** "Why not selected?" shows her gaps and a group view of
-   shortlisted people. Linking one verified credential re-runs the same ranker on a sandbox copy: the
-   estimate moves from 58% to 74% (range 71% to 77%). Adding keywords without evidence does not move it.
-4. **Her agent.** "Run my agent" gives "3 applied, 7 need your approval, 14 skipped", every skip with a
-   reason, and an X-ray of each step.
-5. **Proof.** An organiser confirms hours and a signed credential is issued with a QR code that opens the
-   public verifier. "Tamper test" turns the exact edited ledger entry red.
-6. **Safe learning.** In the Gate Room, candidate model A passes the pre-registered gates and a human
-   approves it; candidate B is more accurate but fails the fairness gate and cannot be approved. The page is
-   watermarked as simulated.
+3. **Coach.** "Why not selected?" shows her gaps and a group view of the shortlist. Linking one verified
+   credential re-runs the same ranker on a sandbox copy: 58% to 74% (range 71% to 77%).
+4. **Her agent.** She is 16, so the agent only suggests (each with a match reason) and explains every skip.
+   For a stipend project it runs the **application interview**: a few questions with suggested answers from
+   her profile, a truth-gated draft, and the result goes to her parent, not the poster.
+5. **Proof and teams.** Awadh Code Club (verified institution) confirms her logged hours, the Team Agent makes
+   her the Designer in a team of 4, and a signed credential ("Confirmed by a verified institution") is issued
+   with a QR that opens the public verifier. "Tamper test" turns the exact edited ledger entry red.
+6. **Safety.** The admin's review queue holds a company's "unpaid" website build as possible unpaid labour.
+   In the Gate Room, model A passes the pre-registered gates and a human approves it; model B is more
+   accurate but fails the fairness gate and cannot be approved (simulated, and labelled so).
 
 ## What is actually AI, and what is rules
 
@@ -53,7 +54,10 @@ The full 3-minute script, with every on-screen label checked against the fronten
 | Truth gate | Checks numbers, years, skills, organisations and qualifiers in each tailored bullet against the facts it cites. `engines/truth_gate.py` | No. It verifies LLM output. |
 | Resume / cover-note tailoring | Generator proposes `{text, fact_ids}` lines; the truth gate drops unsupported ones. Without a model a template that quotes facts is used. `agents/tailor.py` | Optional, with deterministic fallback |
 | Resume parse (judge's own PDF) | Guard first, then layout blocks, then an LLM extraction grounded by code in the blocks it cites; rule-based extractor when no model. `agents/resume_parse.py` | Optional, with deterministic fallback |
-| Career Agent and mandate | Fit score, then a policy engine in plain code (age, caps, trust, pay floor, duplicates), then greedy expected-value selection with 20% exploration slots. `agents/career.py`, `engines/policy.py` | No |
+| Matching | Skills 40 + interests 20 + availability 20 + location 20, plus hard rules (schedule, travel radius) and one plain reason sentence. `engines/match.py` | No |
+| Career Agent and mandate | Match score, then a policy engine in plain code (age, causes, pay preference, caps, poster verification, duplicates), then expected-value selection. Auto-applies only to unpaid projects from verified posters, for adults; everything else waits for the person. `agents/career.py`, `engines/policy.py` | No |
+| Application interview | 3 to 5 questions from a fixed bank with suggested answers from the profile; answers are self-claims for that draft only; the truth gate checks the draft. `agents/interview.py` | No |
+| Unpaid-labour check | Rules for unpaid projects from companies that look like regular commercial work; flagged projects are held for admin review. `engines/labour.py` | No |
 | Scam Shield | Regex rules for fees, ID/OTP requests, chat-app-only contact, earn-per-day pitches, free-mail companies, prompt injection in the posting, pay far above benchmark. Rules only; no classifier. `engines/scam.py` | No |
 | De-duplication | Exact key, then MinHash-LSH confirmed by Jaccard. `engines/dedup.py` | No |
 | Rejection Coach | Own gaps, privacy-gated group view (k >= 5, else synthetic from the rubric), counterfactuals re-scored with the same ranker. `agents/coach.py` | No |
@@ -64,9 +68,10 @@ The full 3-minute script, with every on-screen label checked against the fronten
 
 Where the data comes from:
 
-- **Postings** are seeded from public datasets (jobs, hackathons, courses, freelance, internships) with
-  licences recorded in [data/ATTRIBUTION.md](data/ATTRIBUTION.md). The app does not fetch or scrape any
-  listing at runtime. "Native" postings use invented organisation names.
+- **Projects** are synthetic: about 800 across five poster kinds, nine cause areas and Uttar Pradesh
+  districts (Lucknow heaviest), roughly 70% unpaid, 20% stipend, 10% paid (`seed/projects.py`). Real public
+  datasets (licences in [data/ATTRIBUTION.md](data/ATTRIBUTION.md)) are used only for evaluation, for example
+  the guard on real listings. The app does not fetch or scrape anything at runtime.
 - **People, applications and organisers** are synthetic (personas are derived from a synthetic persona
   dataset; the 15-17 band is made by re-ageing 18-21 personas).
 - **Applicant pools, shortlists and "outcomes"** for calibration and the Gate Room come from SevaSim. None
@@ -79,40 +84,48 @@ Where the data comes from:
 
 ## Features
 
-### For the person (age 15+)
+### For the volunteer (age 15+)
 
-- **Opportunity feed** with lane badges, source terms, "also listed at" duplicate collapse, and an
-  eligibility check per card. Age rules are enforced in the backend, not only the UI.
-- **Career Agent with a mandate.** Types, minimum fit, daily, weekly and per-organisation caps, pay floor,
-  locations, excluded organisations, approval threshold, expiry. Every run returns applied / needs approval /
-  ready-to-submit / skipped, and every skip has a reason. Duplicate clicks give one application
-  (idempotency key).
-- **Agent X-ray.** Each retrieve, fit, policy and output step is stored and shown with tokens, latency and
-  estimated cost.
-- **Truth-gated tailoring and "the trap".** A posting asks for a skill the person lacks; an unguarded
-  baseline invents it (flagged by the same gate), our agent refuses and points to something on the platform
-  that would earn it.
-- **Rejection Coach.** Gaps, what is not scored (for example college), the group view, cheapest fixes, and a
-  live re-rank (the demo's 58% to 74%). Estimates always carry a range.
-- **Skill gaps.** Which one to three skills would unlock the most extra open postings for you.
-- **Passport** of verified credentials and facts.
-- **Teens 15-17: parent approval.** The account waits for a parent. The parent follows a signed one-time
-  link, both people supply an Aadhaar Secure QR check, and the consent record is hashed into the ledger.
-  Only the masked number (XXXX-XXXX-1234), date of birth, result and a hash are stored. The parent can
-  withdraw from the same link. Hazardous work stays 18+ (also a database CHECK).
+- **Project feed** with poster badge (Verified NGO, Verified institution, Individual (not verified)...), pay
+  (unpaid / stipend / paid, amount up front), cause area, mode, schedule, team roles, and a match score out of
+  100 split into skills, interests, availability and location, with one plain reason. Filters for pay, cause,
+  mode and poster kind. Duplicates collapse to one card.
+- **Profile**: interests (nine cause areas), hours per week and days, home district, travel radius.
+- **Career Agent with a mandate**: causes, pay preference, minimum match, daily / weekly / per-poster caps,
+  locations, excluded posters, expiry. Each run returns applied / needs your approval / interview suggested /
+  skipped (teens: suggestions only), every skip with a reason. Duplicate clicks give one application.
+- **Application interview** for stipend and paid projects; nothing is sent until the volunteer presses Apply
+  (a teen's goes to the parent).
+- **Agent X-ray.** Each step is stored and shown with tokens, latency and estimated cost.
+- **Truth-gated tailoring and "the trap".** An unguarded baseline invents a missing skill (flagged by the same
+  gate); our agent refuses and points to a project that would earn it.
+- **Rejection Coach.** Gaps, the group view, cheapest fixes, and a live re-rank (58% to 74%), always with a range.
+- **Hours log and private poster ratings.** The volunteer logs hours; only poster-confirmed hours reach a
+  credential. After a project they can rate the poster (paid on time, as described, felt safe); only admins see it.
+- **Skill gaps** and a **Passport** of credentials and facts, each credential naming its confirmer and team role.
+- **Teens 15-17.** A parent approves the account through a signed one-time link with an Aadhaar Secure QR check
+  (only the masked number is stored), and separately approves each stipend or paid project, whose payment goes to
+  the parent. Teens never see unverified posters or hazardous projects (18+, also a database CHECK).
 
-### For the organiser / poster
+### For the poster (government, NGO, institution, company, individual)
 
-- **Blind ranking** with per-criterion evidence (met / partial / no / unknown), a calibrated estimate with a
-  range, and "why not ranked higher". Changing the rubric re-ranks.
-- **Human-only decline.** The agent can recommend shortlist or hold. Decline needs a human poster and a
-  reason code; both the state machine and a database CHECK refuse an agent decline. Overrides of the
-  agent's recommendation are recorded.
+- **Post a project.** Pay must be stated; Scam Shield blocks fee requests; the unpaid-labour check holds
+  suspicious "unpaid" company work for review.
+- **Get verified** by official email domain, or NGO Darpan ID (a labelled mock check in the demo). Individuals
+  cannot be verified, and unverified posters never reach under-18s.
+- **Blind ranking** with per-criterion evidence, a calibrated estimate with a range, and "why not ranked higher".
+- **Human-only decline.** The agent recommends; decline needs a human and a reason code (state machine and a
+  database CHECK both refuse an agent decline).
 - **Name-swap probe and ingest guard** on every pool.
-- **Team Agent.** Balanced teams by role coverage, shared language and consent; under-18s are only placed
-  with under-18s unless the team is organiser-led; repair after a dropout.
-- **Confirm a contribution** and issue a credential.
-- **Coverage map.** Open postings per 100 seekers by district, cells under the minimum size hidden.
+- **Confirm hours and issue a credential.** The credential states who confirmed it and their verification
+  level; rankers count proof from unverified posters like a document, not as verified.
+- **Team Agent.** Teams from accepted volunteers with the project's roles, balanced skills, shared language,
+  and under-18 rules; repair after a dropout.
+- **Coverage map** by district and by cause area, with small cells hidden.
+
+### For the platform admin
+
+- **Review queue** for held projects and for posters with repeated bad private ratings.
 
 ### Trust layer (platform)
 
@@ -124,7 +137,7 @@ Where the data comes from:
 - **Public in-browser verifier** at https://volunteer-verify.vercel.app (`verify-web/`). The credential
   rides in the URL fragment, so it is never sent to a server; the page has a strict CSP with no network
   access.
-- **Rust CLI verifier** (`verify-cli/`, binary `ladder-verify`) that gives the same answer offline.
+- **Rust CLI verifier** (`verify-cli/`, binary `sevasetu-verify`) that gives the same answer offline.
 - **Gate Room.** Candidate models are judged against pre-registered gates (NDCG@10 lift at least 5%,
   exposure parity at least 0.8, doubly-robust estimate not below baseline) and a human must approve. A
   candidate that fails a gate gets a 409 on approve.
@@ -182,8 +195,8 @@ Notes on these numbers:
   onboarding. Email delivery of the parent link is not wired; the API returns the link.
 - **Simulated results are not real-world lift.** The Gate Room, calibration of "qualifying %", and the
   matching and spray comparisons all run on a simulator. The qualifying % is an estimate, never a guarantee.
-- **Opportunity pools are seeded** from public datasets, not live feeds. There is no real marketplace
-  traffic.
+- **Projects and posters are synthetic.** There is no real marketplace traffic. Poster verification by
+  email domain is a format and domain check (no email is sent), and the NGO Darpan check is a mock.
 - **The approved Gate Room model is not served.** Approving a candidate records the decision (model card
   status and a ledger entry); the ranker that scores applicants is the deterministic one (`ranker-det-1`).
 - **Erasure covers identity, not everything.** Name, email, phone and college go into an identity vault
@@ -193,7 +206,8 @@ Notes on these numbers:
   the clear. The demo seed has no vault rows until a person saves their identity.
 - **Poster decisions are not in the hash chain.** They are kept in the append-only event log and
   reviewer-action rows. The ledger's `decision` kind is used for model approvals.
-- **Parent payout for paid gigs** is stated in the consent text, but there is no payment flow.
+- **No payments inside the app.** Pay is stated on the project and the parent approves teen payouts, but money
+  moves outside SevaSetu; the private "paid on time" rating is how we learn about it.
 - **Under-18 events are excluded from training.** Events about under-18s are flagged and the training
   loader drops them. This is enforced for the simulator-backed learning loop; there is no production
   training pipeline.
@@ -240,11 +254,11 @@ Demo personas (sidebar, backed by `POST /auth/demo-token`, which is on unless `S
 
 | Persona | Role | Use it for |
 |---|---|---|
-| Aarti | Seeker, 16 | Agent run, coach, trap, tailoring, skill gaps |
-| Kabir | Seeker, 17, needs parent approval | Parent approval flow |
-| Gomti Reading Circle | Poster | Poster console, blind ranking, name-swap probe |
-| Awadh Code Club | Organiser | Proof ledger, credentials, Team Agent |
-| Platform admin | Admin | Gate Room, eval dashboard, coverage |
+| Aarti | Volunteer, 16, Lucknow | Feed, agent suggestions, application interview, coach, trap, hours |
+| Kabir | Volunteer, 17, needs parent approval | Parent approval flow |
+| Gomti Reading Circle | Poster (verified NGO) | Blind ranking, name-swap probe, post a project |
+| Awadh Code Club | Organiser (verified institution) | Confirm hours, Team Agent, credentials, ledger |
+| Platform admin | Admin | Review queue, Gate Room, eval dashboard, coverage |
 
 The pinned demo date is 2026-12-09 (`SEVASETU_NOW`). Reset the demo database before each run-through,
 because the story changes data.
@@ -255,11 +269,12 @@ because the story changes data.
 backend/            Python 3.13 FastAPI app (src/sevasetu), Alembic migrations, tests
   src/sevasetu/
     domain/         Pydantic contracts, application state machine, eligibility
-    engines/        ranker, truth gate, guard, policy, scam, dedup, teams, ledger, fairness, skillgap, coverage
-    agents/         career, coach, tailor, resume_parse
-    api/routes/     opportunities, profiles, applications, postings, consent, proof, tailor, tools, gate, evals, analytics, console
+    engines/        ranker, match, truth gate, guard, policy, scam, labour, dedup, teams, ledger, fairness, skillgap, coverage, vault
+    agents/         career, coach, tailor, interview, resume_parse
+    api/routes/     opportunities, profiles, applications, interviews, postings, hours, orgs, admin, consent, proof,
+                    tailor, tools, gate, evals, analytics, console
     sim/, learning/ SevaSim simulator, off-policy estimates, Gate Room
-    seed/           builds the seeded world from public datasets and synthetic people
+    seed/           builds the seeded world (synthetic people; projects.py adds the v3 projects and posters)
     eval/           eval suite (run_all.py) and guard eval
 frontend/           Vite + React + TypeScript + Tailwind app
 verify-web/         static public credential verifier (deployed to Vercel)
@@ -267,7 +282,7 @@ verify-cli/         Rust offline verifier (sevasetu-verify)
 infra/              docker-compose: Postgres 16 + pgvector, Jaeger
 scripts/            dev-env.sh, dev.sh, demo-reset.sh, fetch_datasets.sh
 data/               dataset manifest and attribution (raw data and dumps are git-ignored)
-docs/               DEMO-RUNBOOK.md, ARCHITECTURE.md
+docs/               CONCEPT-PROJECTS.md, FRONTEND-BRIEF.md, DEMO-RUNBOOK.md, ARCHITECTURE.md
 ```
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for diagrams of the request path, the application state
@@ -290,9 +305,9 @@ cd verify-web && npm test
 cd verify-cli && cargo test
 ```
 
-CI (`.github/workflows/ci.yml`) runs the backend migrations (including a downgrade/upgrade round trip) and
-pytest on every push. The backend has 173 test functions by a count of `def test_`; that count does not
-include parametrised cases or the verifier tests.
+CI (`.github/workflows/ci.yml`) runs on every push: the backend migrations (including a downgrade/upgrade round
+trip) and pytest (276 tests collected, 275 pass and 1 skips without the full world), the Rust verifier's tests,
+and the browser verifier's tests.
 
 ## Team
 
