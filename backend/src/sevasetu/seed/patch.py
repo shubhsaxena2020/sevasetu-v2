@@ -9,13 +9,16 @@ gig are cleared so the next /rank run is the one the story shows.
 """
 
 import sys
+from pathlib import Path
 
 from sqlalchemy import delete, select, update
 
 from sevasetu.db import models as m
 from sevasetu.db.base import make_session
 
-from . import demo
+from . import demo, loaders
+
+RAW = Path(__file__).resolve().parents[4] / "data" / "raw"  # only its sibling manifest.jsonl is read
 
 
 def apply(url: str | None = None) -> dict:
@@ -42,6 +45,12 @@ def apply(url: str | None = None) -> dict:
         hid = db.get(m.Fact, f"f-{demo.HIDDEN_TEXT_APPLICANT}-s")
         if hid:
             hid.value = "Canva: 2 flyers for a local shop"
+        man = loaders.manifest(str(RAW))
+        for sid, name in loaders.MANIFEST_NAME.items():  # Terms Ledger: retrieval date, where the manifest has it
+            ts = loaders._retrieved(man, name)
+            if ts:
+                db.execute(update(m.Source).where(m.Source.id == sid, m.Source.retrieved_at.is_(None))
+                           .values(retrieved_at=ts))
         db.execute(delete(m.RankResultRow).where(m.RankResultRow.application_id.in_([a.id for a in apps])))
         out = {"pool_patched": len(pool), "demo_postings": len(demo.demo_postings()), "mandate": bool(mandate)}
     engine.dispose()

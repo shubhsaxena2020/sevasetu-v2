@@ -29,16 +29,20 @@ def card(row: m.Opportunity, org: m.Org, src: m.Source | None, copies: int = 1, 
         "apply": row.apply, "team": row.team,
         "trust": {"score": row.trust_score, "reasons": list(row.trust_reasons or [])},
         "source": {"id": row.source_id, "attribution": src.attribution if src else None,
-                   "terms_url": src.terms_url if src else None},
+                   "terms_url": src.terms_url if src else None,
+                   "retrieved_at": src.retrieved_at if src else None,
+                   "allowed_actions": list(src.allowed_actions or []) if src else []},
         "copies": copies,
     }
 
 
 def _filtered(q: str | None, types: list[str] | None, city: str | None, remote: bool | None,
-              show_hidden: bool) -> Select:
+              show_hidden: bool, hidden_only: bool = False) -> Select:
     now = clock.now()
     stmt = select(m.Opportunity.id).where(or_(m.Opportunity.valid_through.is_(None), m.Opportunity.valid_through > now))
-    if not show_hidden:
+    if hidden_only:
+        stmt = stmt.where(m.Opportunity.trust_score < MIN_TRUST)
+    elif not show_hidden:
         stmt = stmt.where(m.Opportunity.trust_score >= MIN_TRUST)
     if types:
         stmt = stmt.where(m.Opportunity.type.in_(types))
@@ -57,10 +61,12 @@ def search(db: DB, caller: MaybeCaller,
            q: Annotated[str | None, Query(max_length=200)] = None,
            type: Annotated[list[str] | None, Query()] = None,
            city: str | None = None, remote: bool | None = None, show_hidden: bool = False,
+           hidden_only: bool = False,
            limit: Annotated[int, Query(ge=1, le=50)] = 20, offset: Annotated[int, Query(ge=0)] = 0) -> dict:
     """Keyword search (weighted title > description) collapsed to one card per dedup cluster.
-    Native postings win the cluster, then higher trust. Signed-in people also get `eligibility`."""
-    ids = _filtered(q, type, city, remote, show_hidden).subquery()
+    Native postings win the cluster, then higher trust. Signed-in people also get `eligibility`.
+    `hidden_only` returns just what Scam Shield hid, each with its reasons."""
+    ids = _filtered(q, type, city, remote, show_hidden, hidden_only).subquery()
     cluster = func.coalesce(m.Opportunity.dedup_cluster_id, m.Opportunity.id)
     rank = (func.ts_rank_cd(m.Opportunity.search, func.websearch_to_tsquery("english", q)) if q else literal(0.0))
     ranked = (select(m.Opportunity.id.label("id"), rank.label("rel"),

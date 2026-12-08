@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { BadgeCheck, ExternalLink, Layers, Lock, MapPin, ShieldAlert, ShieldCheck, Wallet, CalendarClock } from "lucide-react";
+import { BadgeCheck, ExternalLink, FileText, Layers, Lock, MapPin, ShieldAlert, ShieldCheck, Wallet, CalendarClock } from "lucide-react";
 import { api, ApiError, type Lane, type Opportunity } from "../lib/api";
 import { compText, dateText, placeText, reasonText, TYPE_LABEL } from "../lib/format";
 import { Badge, Button, cx } from "./ui";
@@ -9,6 +9,48 @@ const LANE: Record<Lane, { label: string; tone: "accent" | "info" | "neutral"; h
   licensed: { label: "Licensed", tone: "info", hint: "From a licensed feed. We link out; you submit." },
   community: { label: "Community", tone: "neutral", hint: "Seen on a public listing. We link out; you submit." },
 };
+
+const ACTION_TEXT: Record<string, string> = {
+  link_out: "We link to the original; you submit there",
+  auto_apply: "Your agent can apply for you",
+  rank: "Ranking",
+  coach: "Coaching",
+};
+
+/** Terms Ledger entry for the source behind a card: what we may do with its data. */
+function SourceTerms({ s }: { s: Opportunity["source"] }) {
+  return (
+    <details className="relative">
+      <summary className="flex cursor-pointer list-none items-center gap-1 text-xs font-semibold text-muted hover:text-ink">
+        <FileText className="size-3.5" /> Source terms
+      </summary>
+      <div className="absolute bottom-full left-0 z-10 mb-2 w-72 rounded-lg border border-line-strong bg-surface p-3 text-xs text-muted shadow-lg">
+        {s.attribution && <p className="text-ink">{s.attribution}</p>}
+        <p className="mt-2">
+          <span className="font-bold">Terms: </span>
+          {s.terms_url ? (
+            <a href={s.terms_url} target="_blank" rel="noreferrer" className="break-all text-accent hover:underline">
+              {s.terms_url}
+            </a>
+          ) : (
+            "not published"
+          )}
+        </p>
+        <p className="mt-1">
+          <span className="font-bold">Retrieved: </span>
+          {s.retrieved_at ? dateText(s.retrieved_at) : "date not recorded"}
+        </p>
+        {s.allowed_actions.length > 0 && (
+          <ul className="mt-1 list-inside list-disc">
+            {s.allowed_actions.map((a) => (
+              <li key={a}>{ACTION_TEXT[a] ?? a.replace(/_/g, " ")}</li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </details>
+  );
+}
 
 export default function OpportunityCard({ o }: { o: Opportunity }) {
   const [applied, setApplied] = useState(false);
@@ -108,9 +150,12 @@ export default function OpportunityCard({ o }: { o: Opportunity }) {
       )}
 
       <div className="mt-auto flex items-center justify-between gap-3 pt-4">
-        <span className="flex items-center gap-1.5 text-xs text-faint" title={`Trust score ${o.trust.score.toFixed(2)}`}>
-          {!hidden && !injected && <ShieldCheck className="size-4 text-accent" />}
-          {!hidden && !injected && "Scam Shield clear"}
+        <span className="flex items-center gap-3">
+          <span className="flex items-center gap-1.5 text-xs text-faint" title={`Trust score ${o.trust.score.toFixed(2)}`}>
+            {!hidden && !injected && <ShieldCheck className="size-4 text-accent" />}
+            {!hidden && !injected && "Scam Shield clear"}
+          </span>
+          {o.lane !== "native" && <SourceTerms s={o.source} />}
         </span>
         {blocked || hidden || injected ? null : applied ? (
           <Badge tone="accent">Application sent</Badge>

@@ -84,7 +84,8 @@ def build(raw: str, n_people: int = 2000, seed: int = 7, sizes: dict | None = No
                 "allowed_actions": ["auto_apply", "rank", "coach"], "retrieved_at": None}]
     for sid, (terms, attribution) in loaders.TERMS.items():
         sources.append({"id": sid, "lane": "community", "url": None, "terms_url": terms, "licence": attribution,
-                        "attribution": attribution, "allowed_actions": ["link_out"], "retrieved_at": None})
+                        "attribution": attribution, "allowed_actions": ["link_out"],
+                        "retrieved_at": loaders._retrieved(man, loaders.MANIFEST_NAME[sid])})
 
     demo_cluster = sorted({clusters[i] for i in ("demo-hack", "demo-hack-unstop", "demo-hack-devpost")})
     labels = {

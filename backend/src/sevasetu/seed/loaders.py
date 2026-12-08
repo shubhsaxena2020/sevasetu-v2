@@ -235,6 +235,10 @@ def internships(raw: str, man: dict, n: int, seed: int) -> list[Opportunity]:
     return out
 
 
+# source id -> name of its dataset in data/manifest.jsonl (for the retrieval date)
+MANIFEST_NAME = {"naukri": "naukri_jobs", "hackathons": "hackathons_unstop", "coursera": "coursera",
+                 "upwork": "upwork_jobs", "internshala": "internships_india"}
+
 # ---- terms ledger rows -----------------------------------------------------------------------
 
 TERMS = {

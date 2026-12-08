@@ -58,6 +58,21 @@ def test_health_and_auth(world):
     assert c.post("/auth/demo-token", json={"sub": "nobody", "role": "person"}).status_code == 404
 
 
+def test_hidden_only_lists_what_scam_shield_hid_with_reasons_and_cards_carry_source_terms(world):
+    b, c, _ = world
+    hid = c.get("/opportunities", params={"hidden_only": True, "limit": 50}).json()
+    by_id = {i["id"]: i for i in hid["items"]}
+    assert "demo-scam" in by_id and demo.INJECT in by_id
+    assert all(i["trust"]["score"] < 0.5 and i["trust"]["reasons"] for i in hid["items"])
+    assert {"asks_for_fee", "chat_app_only_contact"} <= set(by_id["demo-scam"]["trust"]["reasons"])
+    shown = {i["id"] for i in c.get("/opportunities", params={"limit": 50}).json()["items"]}
+    assert not shown & set(by_id)
+    hack = c.get("/opportunities", params={"q": "Lucknow Youth Hack"}).json()["items"][0]["source"]
+    assert hack["terms_url"] is None and hack["allowed_actions"] == ["auto_apply", "rank", "coach"]
+    com = c.get("/opportunities/demo-hack-unstop").json()["source"]
+    assert com["terms_url"] and com["attribution"] and com["allowed_actions"] == ["link_out"] and "retrieved_at" in com
+
+
 def test_search_hides_scams_and_injection_and_collapses_copies(world):
     b, c, _ = world
     for q in ("typing work from home", "data entry assistant"):

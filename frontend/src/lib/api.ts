@@ -86,7 +86,7 @@ export interface Opportunity {
   apply: { url: string | null; mode: "native" | "external"; form_schema: unknown };
   team: { min: number; max: number; roles?: string[] } | null;
   trust: { score: number; reasons: string[] };
-  source: { id: string; attribution: string | null; terms_url: string | null };
+  source: { id: string; attribution: string | null; terms_url: string | null; retrieved_at: string | null; allowed_actions: string[] };
   copies: number;
   eligibility?: { ok: boolean; reason: string };
   also_listed_at?: { id: string; source: string; url: string | null }[];
@@ -397,6 +397,7 @@ export interface SearchParams {
   type?: OppType[];
   remote?: boolean;
   show_hidden?: boolean;
+  hidden_only?: boolean;
   limit?: number;
   offset?: number;
 }
@@ -413,6 +414,7 @@ export const api = {
     p.type?.forEach((t) => qs.append("type", t));
     if (p.remote !== undefined) qs.set("remote", String(p.remote));
     if (p.show_hidden) qs.set("show_hidden", "true");
+    if (p.hidden_only) qs.set("hidden_only", "true");
     qs.set("limit", String(p.limit ?? 24));
     if (p.offset) qs.set("offset", String(p.offset));
     return req<SearchResult>("GET", `/opportunities?${qs}`);
