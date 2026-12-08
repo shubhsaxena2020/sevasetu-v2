@@ -22,7 +22,7 @@ from .data import GateWorld, TrainingData, estimate_eta, features, ipw_weights, 
 # Pre-registered before any run; shown to the viewer before the run starts.
 PREREGISTERED = {"ndcg_lift_min": 0.05, "exposure_parity_min": 0.8,
                  "ope_dr_lift_min": 0.0, "ndcg_k": 10, "alpha_ci": 0.90}
-DEFAULT_SEEDS = tuple(range(6))  # 6 seeds ~ 40 s on a laptop; 10 would exceed the 60 s budget
+DEFAULT_SEEDS = tuple(range(10))  # ~3.5 s per seed on a quiet laptop (up to ~8 s under load)
 SIZES = {"train_sessions": 4000, "eval_sessions": 3000}
 
 CANDIDATES = {
