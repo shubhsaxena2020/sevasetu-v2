@@ -21,9 +21,33 @@ from ..deps import DB, Caller, need
 
 router = APIRouter(tags=["tools"])
 
-ROLE_FAMILIES = {"developer": {"software", "data"}, "designer": {"design"}, "presenter": {"communication"},
-                 "teacher": {"teaching"}, "organiser": {"community", "business"}}
+ROLE_FAMILIES = {"developer": {"software": 1.0, "data": 0.5}, "designer": {"design": 1.0},
+                 "presenter": {"communication": 1.0}, "teacher": {"teaching": 1.0},
+                 "organiser": {"community": 1.0, "business": 1.0}}  # family -> how strongly it evidences the role
+KIND_WEIGHT = {"project": 1.5, "credential": 1.5, "skill": 1.0}
+ROLE_MIN_SCORE = 0.75  # one concrete fact, or two weak ones
+MAX_ROLES = 2
 MAX_PDF_BYTES = 5 * 1024 * 1024
+
+
+def infer_roles(facts: list[tuple[str, str]]) -> frozenset[str]:
+    """Roles a person can fill, from (kind, text) facts. Each fact counts toward a role by how specifically it maps
+    to that role's families (a fact touching many families counts for less), projects and credentials count more,
+    "basic ..." counts half, language lines count for nothing. Keep only the top MAX_ROLES that clear the bar."""
+    score = dict.fromkeys(ROLE_FAMILIES, 0.0)
+    for kind, text in facts:
+        if kind not in KIND_WEIGHT or text.lower().startswith("languages:"):
+            continue
+        fams = families_of(text)
+        if not fams:
+            continue
+        w = KIND_WEIGHT[kind] * (0.5 if text.lower().startswith(("basic", "beginner")) else 1.0)
+        for role, fw in ROLE_FAMILIES.items():
+            strength = sum(fw.get(f, 0.0) for f in fams) / len(fams)
+            score[role] += w * strength
+    ranked = sorted((r for r in score if score[r] >= ROLE_MIN_SCORE), key=lambda r: (-score[r], r))
+    top = score[ranked[0]] if ranked else 0
+    return frozenset(r for r in ranked[:MAX_ROLES] if score[r] >= top / 2)
 
 
 class TeamsIn(BaseModel):
@@ -41,10 +65,9 @@ def _members(db, ids: list[str]) -> list[teams.Member]:
             raise HTTPException(404, f"no person {pid}")
         facts = db.scalars(select(m.Fact).where(m.Fact.person_id == pid)).all()
         skills = {f.value for f in facts if f.kind in ("skill", "project", "credential")}
-        fams = {fam for s in skills for fam in families_of(s)}
         langs = {w.strip().lower() for f in facts if f.value.lower().startswith("languages:")
                  for w in f.value.split(":", 1)[1].split(",")}
-        roles = {r for r, need_f in ROLE_FAMILIES.items() if fams & need_f}
+        roles = infer_roles([(f.kind, f.value) for f in facts])
         out.append(teams.Member(pid, age_on(p.dob, clock.today()), frozenset(roles), frozenset(skills),
                                 frozenset(langs or {"hindi"})))
     return out
