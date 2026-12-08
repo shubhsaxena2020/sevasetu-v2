@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { BadgeCheck, Link2, Maximize2, ShieldAlert, ShieldCheck, Undo2, X } from "lucide-react";
 import { api, type ApiError, type IssuedCredential, type LedgerView } from "../../lib/api";
@@ -145,6 +145,10 @@ function Chain({ tick }: { tick: number }) {
   const data: LedgerView | null = d.data;
   const bad = data?.first_bad_seq ?? null;
   const broken = bad != null;
+  // On stage the broken entry is usually below the fold: bring it into view.
+  useEffect(() => {
+    if (bad != null) document.getElementById(`ledger-${bad}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [bad]);
 
   return (
     <section>
@@ -198,7 +202,7 @@ function Chain({ tick }: { tick: number }) {
                 const after = broken && bad != null && e.seq > bad;
                 const prev = rows[i + 1]; // newest first, so the entry it chains to is the next row
                 return (
-                  <div key={e.seq} className={cx("flex flex-wrap items-center gap-x-5 gap-y-1 px-6 py-3.5 transition-colors", isBad && "bg-danger-soft", after && "bg-warn-soft/60")}>
+                  <div key={e.seq} id={`ledger-${e.seq}`} className={cx("flex flex-wrap items-center gap-x-5 gap-y-1 px-6 py-3.5 transition-colors", isBad && "bg-danger-soft", after && "bg-warn-soft/60")}>
                     <span className={cx("grid size-9 shrink-0 place-items-center rounded-lg font-mono text-sm font-bold ring-1 ring-inset", isBad ? "bg-danger text-white ring-danger" : "bg-paper text-muted ring-line")}>{e.seq}</span>
                     <div className="min-w-0 flex-1 basis-48">
                       <p className={cx("font-bold", isBad && "text-danger")}>{kindLabel(e.kind)}</p>
