@@ -4,7 +4,7 @@ import uuid
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from sevasetu import clock
 from sevasetu.agents import career, coach
@@ -42,8 +42,19 @@ def _own(db, caller, app_id: str, kind: str) -> tuple[m.Person, m.Application, A
     return p, row, app
 
 
-def view(row: m.Application, opp: m.Opportunity | None = None) -> dict:
-    return {"id": row.id, "opportunity_id": row.opportunity_id, "title": opp.title if opp else None,
+def confirmed_hours(db, app_ids: list[str]) -> dict[str, float]:
+    """Hours the poster confirmed (or edited) per application; 0 when none."""
+    if not app_ids:
+        return {}
+    rows = db.execute(select(m.HoursLog.application_id, func.sum(m.HoursLog.confirmed_hours))
+                      .where(m.HoursLog.application_id.in_(app_ids), m.HoursLog.status.in_(["confirmed", "edited"]))
+                      .group_by(m.HoursLog.application_id)).all()
+    return {a: float(h or 0) for a, h in rows}
+
+
+def view(row: m.Application, opp: m.Opportunity | None = None, confirmed: float = 0.0) -> dict:
+    return {"id": row.id, "pay_kind": opp.pay_kind if opp else None, "team_role": row.team_role,
+            "confirmed_hours": confirmed, "parent_pending": bool((row.docs or {}).get("parent_pending")), "opportunity_id": row.opportunity_id, "title": opp.title if opp else None,
             "state": row.state, "mode": row.mode, "mandate_version": row.mandate_version,
             "created_at": row.created_at, "updated_at": row.updated_at,
             "coach_available": State(row.state) in COACH_STATES}
@@ -73,7 +84,7 @@ def apply(body: ApplyIn, db: DB, caller: Caller) -> dict:
     key = idempotency_key(p.id, opp.id, None)
     existing = db.scalars(select(m.Application).where(m.Application.idempotency_key == key)).first()
     if existing:
-        return view(existing, orow)
+        return view(existing, orow, confirmed_hours(db, [existing.id]).get(existing.id, 0.0))
     facts = db.scalars(select(m.Fact.id).where(m.Fact.person_id == p.id)).all()
     app = Application(id=f"app-{uuid.uuid4().hex[:12]}", person_id=p.id, opportunity_id=opp.id,
                       idempotency_key=key, mode="manual")
@@ -88,13 +99,14 @@ def mine(db: DB, caller: Caller) -> list[dict]:
     p = _person(db, caller)
     rows = db.execute(select(m.Application, m.Opportunity).join(m.Opportunity)
                       .where(m.Application.person_id == p.id).order_by(m.Application.created_at.desc())).all()
-    return [view(a, o) for a, o in rows]
+    ch = confirmed_hours(db, [a.id for a, _ in rows])
+    return [view(a, o, ch.get(a.id, 0.0)) for a, o in rows]
 
 
 @router.get("/applications/{app_id}")
 def one(app_id: str, db: DB, caller: Caller) -> dict:
     _, row, app = _own(db, caller, app_id, "application")
-    out = view(row, db.get(m.Opportunity, row.opportunity_id))
+    out = view(row, db.get(m.Opportunity, row.opportunity_id), confirmed_hours(db, [row.id]).get(row.id, 0.0))
     out["history"] = [t.model_dump(mode="json") for t in app.history]
     out["fact_ids"] = (row.docs or {}).get("fact_ids", [])
     return out
@@ -111,7 +123,7 @@ def applicant_move(app_id: str, body: MoveIn, db: DB, caller: Caller) -> dict:
     p, row, app = _own(db, caller, app_id, "move")
     move(db, row, app, body.to, Actor.applicant, body.reason, person=p)
     db.commit()
-    return view(row)
+    return view(row, db.get(m.Opportunity, row.opportunity_id), confirmed_hours(db, [row.id]).get(row.id, 0.0))
 
 
 class LinkIn(BaseModel):

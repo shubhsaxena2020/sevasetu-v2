@@ -13,6 +13,8 @@ from sevasetu.llm import LLM
 from .routes import (analytics, applications, consent, console, evals, gate, opportunities, postings, profiles,
                      proof, tailor, tools)
 
+from .routes import interviews  # noqa: E402
+
 
 def create_app(url: str | None = None, llm: LLM | None = None) -> FastAPI:
     @asynccontextmanager
@@ -35,6 +37,7 @@ def create_app(url: str | None = None, llm: LLM | None = None) -> FastAPI:
     for r in (opportunities, profiles, consent, applications, postings, proof, tailor, tools, gate, console, evals,
               analytics):
         app.include_router(r.router)
+    app.include_router(interviews.router)
     return app
 
 
