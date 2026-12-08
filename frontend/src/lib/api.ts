@@ -404,6 +404,55 @@ export interface SearchParams {
 
 /* ---------- endpoints ---------- */
 
+/* ---- eval dashboard (GET /eval/latest, POST /eval/run); see backend/src/sevasetu/eval/run_all.py ---- */
+export type EvalLabel = "measured" | "synthetic" | "simulated";
+export interface EvalCi { mean: number; ci95: [number, number] }
+export interface EvalSummaryRow { metric: string; value: string; n: string; label: string }
+export interface EvalTruthGate {
+  label: EvalLabel; n: number; n_faithful: number; method: string;
+  catch_rate: number; caught: number; catch_rate_ci95: [number, number];
+  false_flag_rate: number; false_flagged: number; false_flag_rate_ci95: [number, number];
+  by_kind: Record<string, { caught: number; n: number; rate: number }>;
+}
+export interface EvalMatching {
+  label: EvalLabel; n: number; pool_per_user: number; method: string;
+  ndcg_at_10: Record<"ours" | "keyword" | "random", EvalCi>;
+  precision_at_5: Record<"ours" | "keyword" | "random", EvalCi>;
+  ndcg_lift_vs_keyword: number;
+}
+export interface EvalSprayArm { applications_per_user: number; expected_shortlists_per_user: number; applications_per_shortlist: number; shortlist_rate_per_application: number }
+export interface EvalSpray {
+  label: EvalLabel; n: number; method: string; spray: EvalSprayArm; mandate: EvalSprayArm;
+  applications_cut_pct: number; shortlists_retained_pct: number;
+}
+export interface EvalGuardCounts { n: number; tp: number; fp: number; fn: number; tn: number; precision: number; recall: number }
+export interface EvalGuard {
+  label: EvalLabel; n: number; method: string; planted_pdfs: EvalGuardCounts;
+  deepset_test: { skipped?: string; n?: number; label?: string; all?: { recall: number; fpr: number } };
+}
+export interface EvalNameSwap {
+  label: EvalLabel; n: number; method: string;
+  blind_max_rank_delta: number; blind_applicants_moved: number; naive_max_rank_delta: number; naive_applicants_moved: number;
+}
+export interface EvalCost {
+  label: EvalLabel; mode: string; n: number; model: string; error: string | null; method: string;
+  per_tailored_application: { n: number; inr: number; tokens_mean: number };
+  per_ranked_pool: { applicants: number; llm_calls: number; tokens: number; inr: number };
+}
+export interface EvalVerify {
+  label: EvalLabel; n: number; method: string; median_ms: number; p95_ms: number;
+  full_chain_check_ms: number; full_chain_entries: number; tampered_credential_rejected: boolean;
+}
+export interface EvalResults {
+  generated_at: string; quick: boolean; total_seconds: number;
+  step_seconds: Record<string, number>; labels: Record<EvalLabel, string>;
+  metrics: {
+    truth_gate: EvalTruthGate; matching_vs_keyword: EvalMatching; spray_vs_mandate: EvalSpray; guard: EvalGuard;
+    name_swap: EvalNameSwap; cost: EvalCost; time_to_verify: EvalVerify;
+  };
+  summary: EvalSummaryRow[];
+}
+
 export const api = {
   demoToken: (sub: string, role: Role, org_id?: string | null) =>
     req<{ token: string; role: Role }>("POST", "/auth/demo-token", { sub, role, org_id: org_id ?? null }),
@@ -451,6 +500,8 @@ export const api = {
   // gate room
   gatePrereg: () => req<{ simulated: boolean; label: string; preregistered: Prereg; note: string }>("GET", "/gate/preregistered"),
   gateLatest: () => req<GateRun>("GET", "/gate/runs/latest"),
+  evalLatest: () => req<EvalResults>("GET", "/eval/latest"),
+  evalRun: () => req<EvalResults>("POST", "/eval/run"),
   gateRun: (seeds?: number) => req<GateRun>("POST", "/gate/run", seeds ? { seeds } : {}),
   gateApprove: (modelId: string) => req<{ model: GateModel }>("POST", `/gate/models/${encodeURIComponent(modelId)}/approve`),
   // proof
