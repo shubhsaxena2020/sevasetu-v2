@@ -45,7 +45,7 @@ def skill_gaps(db: DB, caller: Caller) -> dict:
     out = skillgap.analyse(profile, age, types or None, postings)
     catalog = _earn_catalog(db)
     for s in out["skills"]:
-        s["learn_it"] = tailor.earn_options(s["skill"], catalog, exclude_id="", age=age)
+        s["learn_it"] = tailor.earn_options(s["skill"], catalog, exclude_id="", age=age, direct_only=True)
     return {"label": LABEL, "person_id": p.id, "mandate_types": types or "all", "min_n": skillgap.MIN_N,
             "method": ("Weighted set cover: open postings you may apply to and that miss only one or two skills; "
                        "greedy picks the skills that unlock the most postings, weighted up by stated pay."),

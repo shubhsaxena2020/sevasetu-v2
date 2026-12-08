@@ -105,24 +105,28 @@ def template(facts: list[Fact], opp: Opportunity) -> Answer:
 # ---- earn options ----------------------------------------------------------------------------
 
 def earn_options(skill: str, catalog: list[Opportunity], *, exclude_id: str, age: int | None = None,
-                 limit: int = 3) -> list[dict]:
-    """Open platform opportunities (course / volunteering / hackathon / competition) that would earn `skill`."""
+                 limit: int = 3, direct_only: bool = False) -> list[dict]:
+    """Open platform opportunities (course / volunteering / hackathon / competition) that would earn `skill`.
+    direct_only drops "adjacent family" matches, which read as unrelated when shown as a learning path."""
     sk_fams = set(families_of(skill))
     scored = []
     for o in catalog:
         if o.id == exclude_id or o.type not in EARN_TYPES or (age is not None and o.min_age > age):
             continue
-        direct = any(_has(s, skill) or _has(skill, s) for s in o.skills) or _has(o.title + " " + o.description_md, skill)
+        # A learning path must name the skill itself; a passing mention in a description ("sales tax") is not enough.
+        text = o.title if direct_only else o.title + " " + o.description_md
+        direct = any(_has(s, skill) or _has(skill, s) for s in o.skills) or _has(text, skill)
         near = sk_fams & {fam for s in o.skills for fam in families_of(s)}
-        if not direct and not near:
+        if not direct and (direct_only or not near):
             continue
         scored.append((-(2 * direct + len(near)), o.id, o, direct, sorted(near)))
     scored.sort(key=lambda t: t[:2])
     out, titles = [], set()
     for _, _, o, direct, near in scored:
-        if o.title in titles:  # the same event listed on several sites counts once
+        key = re.sub(r"\s*#\d+$", "", o.title).strip().lower()
+        if key in titles:  # the same event listed on several sites, or numbered editions, counts once
             continue
-        titles.add(o.title)
+        titles.add(key)
         if len(out) == limit:
             break
         out.append({"opportunity_id": o.id, "title": o.title, "type": o.type.value, "org": o.org.name,
