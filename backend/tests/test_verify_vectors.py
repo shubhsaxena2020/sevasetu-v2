@@ -1,5 +1,5 @@
 """The shared credential vectors (verify-cli/tests/vectors) must verify the same way in Python
-as in the Rust `ladder-verify` CLI. Regenerate with: uv run python scripts/make_verify_vectors.py"""
+as in the Rust `sevasetu-verify` CLI. Regenerate with: uv run python scripts/make_verify_vectors.py"""
 
 import json
 from pathlib import Path

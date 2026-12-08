@@ -1,4 +1,4 @@
-"""Generate credential test vectors for the Rust `ladder-verify` CLI (verify-cli/tests/vectors).
+"""Generate credential test vectors for the Rust `sevasetu-verify` CLI (verify-cli/tests/vectors).
 
 Uses the real engine (ledger.issue) with a fixed THROWAWAY test key, never the production key.
 Run from backend/:  uv run python scripts/make_verify_vectors.py

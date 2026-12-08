@@ -31,7 +31,7 @@ flowchart LR
 
     GW["LLM gateway<br/>any OpenAI-compatible endpoint"]
     CACHE["llm_cache/ (recorded responses)"]
-    CLI["verify-cli<br/>ladder-verify (Rust)"]
+    CLI["verify-cli<br/>sevasetu-verify (Rust)"]
 
     FE -->|"/api proxy"| AUTH --> ROUTES
     ROUTES --> AG
@@ -196,7 +196,7 @@ sequenceDiagram
     participant DB as Postgres
     participant Phone as Judge's phone
     participant Web as verify-web (static page)
-    participant CLI as ladder-verify (Rust)
+    participant CLI as sevasetu-verify (Rust)
 
     Org->>API: confirm contribution (achievement, hours, skills)
     API->>API: claimsHash = SHA-256(canonical(claims))
@@ -209,7 +209,7 @@ sequenceDiagram
     Web->>Web: parse JSON keeping number text, rebuild canonical JSON
     Web->>Web: check claimsHash, then Ed25519 signature against a published issuer key
     Web-->>Phone: verified / tampered / unknown issuer
-    CLI->>CLI: same checks offline: ladder-verify credential.json --key issuer_key
+    CLI->>CLI: same checks offline: sevasetu-verify credential.json --key issuer_key
 ```
 
 - **Issuer key.** Ed25519. `SEVASETU_ISSUER_SEED` (64 hex characters) selects the production key; without it

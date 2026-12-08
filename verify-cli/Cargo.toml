@@ -1,15 +1,15 @@
 [package]
-name = "ladder-verify"
+name = "sevasetu-verify"
 version = "0.1.0"
 edition = "2021"
-description = "Offline verifier for Ladder (sevasetu) credentials; matches backend/src/sevasetu/engines/ledger.py"
+description = "Offline verifier for SevaSetu credentials; matches backend/src/sevasetu/engines/ledger.py"
 
 [lib]
-name = "ladder_verify"
+name = "sevasetu_verify"
 path = "src/lib.rs"
 
 [[bin]]
-name = "ladder-verify"
+name = "sevasetu-verify"
 path = "src/main.rs"
 
 [dependencies]

@@ -18,14 +18,14 @@ fn library_matches_expected() {
     let key = fs::read_to_string(dir().join("issuer_key.txt")).unwrap();
     for (name, ok) in expected() {
         let doc = serde_json::from_str(&fs::read_to_string(dir().join(format!("{name}.json"))).unwrap()).unwrap();
-        let r = ladder_verify::verify_credential(&doc, key.trim());
+        let r = sevasetu_verify::verify_credential(&doc, key.trim());
         assert_eq!(r.is_ok(), ok.as_bool().unwrap(), "{name}: {r:?}");
     }
 }
 
 #[test]
 fn cli_exit_codes_and_output() {
-    let bin = env!("CARGO_BIN_EXE_ladder-verify");
+    let bin = env!("CARGO_BIN_EXE_sevasetu-verify");
     for (name, ok) in expected() {
         let out = Command::new(bin)
             .arg(dir().join(format!("{name}.json")))
@@ -44,5 +44,5 @@ fn wrong_key_is_invalid() {
     let doc = serde_json::from_str(&fs::read_to_string(dir().join("valid.json")).unwrap()).unwrap();
     // a different, well-formed 32-byte key (the RFC 8032 test vector 1 public key)
     let other = "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo";
-    assert!(ladder_verify::verify_credential(&doc, other).is_err());
+    assert!(sevasetu_verify::verify_credential(&doc, other).is_err());
 }

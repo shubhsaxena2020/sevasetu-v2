@@ -22,3 +22,17 @@ jobs:
       # round trip on the empty schema: the 0001 downgrade target has the old, stricter Aadhaar rule
       - run: uv run alembic downgrade base && uv run alembic upgrade head
       - run: uv run pytest -q
+  verify-cli:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: verify-cli } }
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo test -q
+  verify-web:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: verify-web } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm test

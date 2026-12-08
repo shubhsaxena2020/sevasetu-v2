@@ -263,7 +263,7 @@ backend/            Python 3.13 FastAPI app (src/sevasetu), Alembic migrations, 
     eval/           eval suite (run_all.py) and guard eval
 frontend/           Vite + React + TypeScript + Tailwind app
 verify-web/         static public credential verifier (deployed to Vercel)
-verify-cli/         Rust offline verifier (ladder-verify)
+verify-cli/         Rust offline verifier (sevasetu-verify)
 infra/              docker-compose: Postgres 16 + pgvector, Jaeger
 scripts/            dev-env.sh, dev.sh, demo-reset.sh, fetch_datasets.sh
 data/               dataset manifest and attribution (raw data and dumps are git-ignored)

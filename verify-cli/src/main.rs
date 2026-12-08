@@ -1,7 +1,7 @@
 use std::io::Read;
 use std::process::ExitCode;
 
-const USAGE: &str = "usage: ladder-verify <credential.json | -> --key <issuer public key b64url | key file>";
+const USAGE: &str = "usage: sevasetu-verify <credential.json | -> --key <issuer public key b64url | key file>";
 
 fn run() -> Result<String, String> {
     let mut path = None;
@@ -31,8 +31,8 @@ fn run() -> Result<String, String> {
         std::fs::read_to_string(&path).map_err(|e| format!("cannot read {path}: {e}"))?
     };
     let doc: serde_json::Value = serde_json::from_str(text.trim_start_matches('\u{feff}')).map_err(|e| format!("not valid JSON: {e}"))?;
-    ladder_verify::verify_credential(&doc, &key)?;
-    Ok(format!("signature matches issuer key {}", ladder_verify::short_key(&key)))
+    sevasetu_verify::verify_credential(&doc, &key)?;
+    Ok(format!("signature matches issuer key {}", sevasetu_verify::short_key(&key)))
 }
 
 fn main() -> ExitCode {
