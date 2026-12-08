@@ -50,8 +50,11 @@ def infer_roles(facts: list[tuple[str, str]]) -> frozenset[str]:
 
 
 class TeamsIn(BaseModel):
+    """v3 body is just {opportunity_id}: the teams are formed from the project's accepted volunteers.
+    The old body (explicit member_ids) still works."""
+
     opportunity_id: str
-    member_ids: list[str] = Field(min_length=2, max_length=200)
+    member_ids: list[str] | None = Field(None, min_length=2, max_length=200)
     n_teams: int | None = Field(None, ge=1, le=50)
     organiser_led: bool = False
 
@@ -74,17 +77,65 @@ def _members(db, ids: list[str]) -> list[teams.Member]:
 
 @router.post("/teams/form")
 def form(body: TeamsIn, db: DB, caller: Caller) -> dict:
-    """CP-SAT team formation. Under-18s are only placed with under-18s unless organiser-led."""
-    need(caller, "organiser")
-    o = db.get(m.Opportunity, body.opportunity_id)
+    """CP-SAT team formation. Under-18s are only placed with under-18s unless organiser-led.
+    Without member_ids (v3): teams come from the project's accepted applications, each member gets a role and it is
+    written to their application, and under-18s only mix with adults when the poster is verified."""
+    if body.member_ids is None:
+        need(caller, "organiser", "poster")
+    else:
+        need(caller, "organiser")
+    o =db.get(m.Opportunity, body.opportunity_id)
     if o is None or o.team is None:
         raise HTTPException(409, "posting has no team spec")
     if o.org_id != caller.org_id:
         raise HTTPException(403, "not your organisation's event")
-    return teams.form_teams(_members(db, body.member_ids), TeamSpec(**o.team), body.n_teams, body.organiser_led)
+    if body.member_ids is not None:
+        return teams.form_teams(_members(db, body.member_ids), TeamSpec(**o.team), body.n_teams, body.organiser_led)
+    return _form_project_teams(db, o, body)
+
+
+def _form_project_teams(db, o: m.Opportunity, body: TeamsIn) -> dict:
+    spec = TeamSpec(**o.team)
+    apps = db.scalars(select(m.Application).where(m.Application.opportunity_id == o.id,
+                                                  m.Application.state == "accepted")
+                      .order_by(m.Application.id)).all()
+    if len(apps) < 2:
+        raise HTTPException(409, {"error": "not_enough_accepted",
+                                  "message": "Accept at least two volunteers before forming teams."})
+    members = _members(db, [a.person_id for a in apps])
+    by_id = {mm.id: mm for mm in members}
+    verified = bool(db.get(m.Org, o.org_id).verified)
+    res = teams.form_teams(members, spec, body.n_teams, organiser_led=verified)
+    coverage = "full"
+    if not res["teams"]:  # no team can cover every role: form them anyway and say so
+        coverage = "partial"
+        res = teams.form_teams(members, spec.model_copy(update={"roles": []}), body.n_teams, organiser_led=verified)
+    reasons = dict(res.get("unplaced_reasons", {}))
+    placed, explanations = [], []
+    for team, expl in zip(res["teams"], res["explanations"], strict=True):
+        # A teen is never alone with adults the platform has not verified: they need another under-18 beside them.
+        if not verified and len(team) == 1 and by_id[team[0]].age < 18:
+            reasons[team[0]] = "under-18 rule: no other under-18 to team with, and this poster is not verified"
+        else:
+            placed.append(team)
+            explanations.append(expl)
+    unplaced = [mm.id for mm in members if not any(mm.id in t for t in placed)]
+    roles = [teams.assign_roles([by_id[i] for i in t], spec.roles) for t in placed]
+    explanations = [{**e, "roles": {r: next((i for i in t if rr[i] == r), None) for r in spec.roles}}
+                    for t, rr, e in zip(placed, roles, explanations, strict=True)]
+    role_of = {pid: r for rr in roles for pid, r in rr.items()}
+    for a in apps:
+        a.team_role = role_of.get(a.person_id)
+    db.commit()
+    return {"teams": placed, "explanations": explanations, "unplaced": unplaced,
+            "unplaced_reasons": {i: reasons.get(i, "no better fit found") for i in unplaced}, "status": res["status"],
+            "members": [[{"id": i, "person_id": i, "role": rr[i]} for i in t] for t, rr in zip(placed, roles,
+                                                                                               strict=True)],
+            "role_coverage": coverage}
 
 
 class RepairIn(TeamsIn):
+    member_ids: list[str] = Field(min_length=2, max_length=200)
     teams: list[list[str]]
     leaving_id: str
 

@@ -116,3 +116,43 @@ def repair(teams: list[list[str]], leaving_member_id: str, members: list[Member]
     prior = {mid: t for t, team in enumerate(teams) for mid in team}
     rest = [m for m in members if m.id != leaving_member_id]
     return _solve(rest, spec, len(teams), organiser_led, prior, time_s)
+
+
+# ---- project roles (concept v3) -------------------------------------------------------------------
+
+def role_fit(role: str, m: Member) -> int:
+    """2: the person was inferred to fill this role; 1: one of their skills mentions it; 0: nothing says so."""
+    r = role.strip().lower()
+    stem = r[:4] if len(r) > 4 else r
+    if r in m.roles:
+        return 2
+    return int(any(stem in s.lower() for s in m.skills))
+
+
+def assign_roles(team: list[Member], roles: list[str]) -> dict[str, str]:
+    """Give every member a role: distinct project roles go to the people who fit them best (exhaustive for the
+    small teams we form, greedy above 9); anyone left over takes the role they fit best, else "Team member"."""
+    from itertools import permutations
+
+    team = sorted(team, key=lambda x: x.id)
+    roles = list(dict.fromkeys(roles))
+    k = min(len(roles), len(team))
+    chosen: dict[str, str] = {}
+    if k:
+        if len(team) <= 9:
+            best = max(permutations(team, k), key=lambda p: sum(role_fit(roles[i], x) for i, x in enumerate(p)))
+            chosen = {x.id: roles[i] for i, x in enumerate(best)}
+        else:
+            free = list(team)
+            for r in roles[:k]:
+                x = max(free, key=lambda mm: (role_fit(r, mm), -free.index(mm)))
+                chosen[x.id] = r
+                free.remove(x)
+    out = {}
+    for x in team:
+        if x.id in chosen:
+            out[x.id] = chosen[x.id]
+            continue
+        top = max(((role_fit(r, x), r) for r in roles), default=(0, ""), key=lambda t: t[0])
+        out[x.id] = top[1] if top[0] > 0 else "Team member"
+    return out
