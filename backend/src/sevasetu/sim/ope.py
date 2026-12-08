@@ -43,7 +43,7 @@ def _boot(fn, n: int, seed: int = 3, b: int = 300) -> tuple[float, float]:
     return float(np.percentile(vals, 5)), float(np.percentile(vals, 95))
 
 
-def estimate(world: World, policy: Policy, sessions: list[Session], q: RewardModel | None = None) -> dict:
+def estimate(world: World, policy: Policy, sessions: list[Session], q: RewardModel | None = None, b: int = 300) -> dict:
     ips, w, dm, dr = _per_session(world, policy, sessions, q)
     n = len(sessions)
 
@@ -54,8 +54,8 @@ def estimate(world: World, policy: Policy, sessions: list[Session], q: RewardMod
         den = w[idx].sum(0)
         return float(np.sum(np.where(den > 0, ips[idx].sum(0) / np.where(den > 0, den, 1), 0)))
 
-    out = {"n": n, "ips": float(f_ips(np.arange(n))), "ips_ci": _boot(f_ips, n),
-           "snips": f_snips(np.arange(n)), "snips_ci": _boot(f_snips, n)}
+    out = {"n": n, "ips": float(f_ips(np.arange(n))), "ips_ci": _boot(f_ips, n, b=b),
+           "snips": f_snips(np.arange(n)), "snips_ci": _boot(f_snips, n, b=b)}
     if q is not None:
-        out |= {"dm": float(dm.mean()), "dr": float(dr.mean()), "dr_ci": _boot(lambda i: dr[i].mean(), n)}
+        out |= {"dm": float(dm.mean()), "dr": float(dr.mean()), "dr_ci": _boot(lambda i: dr[i].mean(), n, b=b)}
     return out
