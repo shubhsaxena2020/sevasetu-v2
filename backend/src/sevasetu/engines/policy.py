@@ -76,8 +76,8 @@ def check(
         return skip("posting_injection")
     if o.trust.score < MIN_TRUST:
         return skip(f"low_trust_{o.trust.score:.2f}")
-    if o.valid_through and o.valid_through <= now:
-        return skip("closed")
+    if o.window_status != "open" or (o.valid_through and o.valid_through <= now):
+        return skip("window_closed")
     if c.duplicate:
         return skip("duplicate")
     if c.fit < mandate.min_fit:

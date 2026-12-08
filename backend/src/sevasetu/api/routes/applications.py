@@ -11,6 +11,7 @@ from sevasetu.agents import career, coach
 from sevasetu.db import models as m
 from sevasetu.domain.application import COACH_STATES, Actor, Application, State, idempotency_key
 from sevasetu.domain.eligibility import can_apply
+from sevasetu.domain.project import window_open
 from sevasetu.engines.policy import MIN_TRUST
 from sevasetu.services import move, new_application
 
@@ -68,8 +69,9 @@ def apply(body: ApplyIn, db: DB, caller: Caller) -> dict:
         raise HTTPException(403, {"error": why})
     if "prompt_injection" in opp.trust.reasons or opp.trust.score < MIN_TRUST:
         raise HTTPException(409, {"error": "posting_hidden", "reasons": opp.trust.reasons})
-    if orow.valid_through and orow.valid_through <= clock.now():
-        raise HTTPException(409, {"error": "closed"})
+    if not window_open(orow.window_status, orow.valid_through, clock.now()):
+        raise HTTPException(409, {"error": "window_closed", "closes_at": orow.valid_through,
+                                  "message": "applications for this project have closed"})
     key = idempotency_key(p.id, opp.id, None)
     existing = db.scalars(select(m.Application).where(m.Application.idempotency_key == key)).first()
     if existing:

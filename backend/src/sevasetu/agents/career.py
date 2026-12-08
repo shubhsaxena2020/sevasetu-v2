@@ -70,7 +70,7 @@ def run(db: Session, person_row: m.Person, pool_size: int = POOL_SIZE, seed: int
 
     rows = db.execute(
         select(m.Opportunity, m.Org).join(m.Org, m.Org.id == m.Opportunity.org_id)
-        .where(m.Opportunity.type.in_(mandate.types),
+        .where(m.Opportunity.type.in_(mandate.types), m.Opportunity.window_status == "open",
                or_(m.Opportunity.valid_through.is_(None), m.Opportunity.valid_through > now))).all()
     applied = db.execute(select(m.Opportunity.id, func.coalesce(m.Opportunity.dedup_cluster_id, m.Opportunity.id))
                          .join(m.Application, m.Application.opportunity_id == m.Opportunity.id)

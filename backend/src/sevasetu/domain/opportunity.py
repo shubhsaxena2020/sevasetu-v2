@@ -45,6 +45,7 @@ class Org(BaseModel):
     name: str
     verified: bool = False
     trust_tier: int = Field(0, ge=0, le=3)
+    kind: str = "ngo"  # domain.project.OrgKind
 
 
 class Location(BaseModel):
@@ -107,6 +108,10 @@ class Opportunity(BaseModel):
     team: TeamSpec | None = None
     dedup_cluster_id: str | None = None
     trust: Trust = Trust()
+    # volunteer projects (domain.project): the window is posted_at .. valid_through
+    window_status: str = "open"
+    requirements: dict = {}
+    slots: int | None = None
 
     @model_validator(mode="after")
     def _rules(self) -> "Opportunity":
