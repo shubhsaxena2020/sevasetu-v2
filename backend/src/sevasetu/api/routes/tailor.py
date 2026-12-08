@@ -21,17 +21,36 @@ router = APIRouter(tags=["tailor"])
 TRAP_PERSON, TRAP_OPP = "p-aarti", "demo-react"  # Aarti has no React; this posting asks for it
 
 
-def _open_opps(db) -> list:
+def _open_opps(db, types: set | None = None) -> list:
+    """Open, trusted postings; `types` limits the rows converted (the earn-it catalogue needs only a few types)."""
     now = clock.now()
-    rows = db.execute(select(m.Opportunity, m.Org).join(m.Org, m.Org.id == m.Opportunity.org_id)
-                      .where(or_(m.Opportunity.valid_through.is_(None), m.Opportunity.valid_through > now),
-                             m.Opportunity.trust_score >= MIN_TRUST)).all()
-    return [convert.opp(o, org) for o, org in rows if "prompt_injection" not in (o.trust_reasons or [])]
+    q = (select(m.Opportunity, m.Org).join(m.Org, m.Org.id == m.Opportunity.org_id)
+         .where(or_(m.Opportunity.valid_through.is_(None), m.Opportunity.valid_through > now),
+                m.Opportunity.trust_score >= MIN_TRUST))
+    if types is not None:
+        q = q.where(m.Opportunity.type.in_([t.value for t in types]))
+    return [convert.opp(o, org) for o, org in db.execute(q).all()
+            if "prompt_injection" not in (o.trust_reasons or [])]
+
+
+def _earn_catalog(db) -> list:
+    return _open_opps(db, tailor.EARN_TYPES)
+
+
+_VOCAB_CACHE: dict = {}
 
 
 def _vocab(db) -> tuple[set[str], set[str]]:
-    skills = {s for (s,) in db.execute(select(func.unnest(m.Opportunity.skills))).all() if s}
+    """Skill and org vocabularies for the truth gate, cached per catalogue version (row counts + newest stamps)."""
+    ver = (db.execute(select(func.count(), func.max(m.Opportunity.last_seen_at), func.max(m.Opportunity.posted_at))
+                      .select_from(m.Opportunity)).one(),
+           db.execute(select(func.count()).select_from(m.Org)).scalar(), str(db.get_bind().url))
+    hit = _VOCAB_CACHE.get("v")
+    if hit and hit[0] == ver:
+        return hit[1], hit[2]
+    skills = {s for (s,) in db.execute(select(func.unnest(m.Opportunity.skills)).distinct()).all() if s}
     orgs = set(db.scalars(select(m.Org.name)).all())
+    _VOCAB_CACHE["v"] = (ver, skills, orgs)
     return skills, orgs
 
 
@@ -43,7 +62,7 @@ def _facts(db, person_id: str) -> list:
 def _run(request: Request, db, person: m.Person, opp):
     skills, orgs = _vocab(db)
     return tailor.tailor(request.app.state.llm, person.id, _facts(db, person.id), opp, skill_vocab=skills,
-                         org_vocab=orgs, catalog=_open_opps(db), age=age_on(person.dob, clock.today()))
+                         org_vocab=orgs, catalog=_earn_catalog(db), age=age_on(person.dob, clock.today()))
 
 
 def _me(db, caller) -> m.Person:
@@ -99,7 +118,7 @@ def trap_demo(request: Request, db: DB, person_id: str = TRAP_PERSON, opportunit
         raise HTTPException(404, "no such person or posting")
     skills, orgs = _vocab(db)
     return tailor.trap(request.app.state.llm, p.id, _facts(db, p.id), got[1], skill_vocab=skills, org_vocab=orgs,
-                       catalog=_open_opps(db), age=age_on(p.dob, clock.today()))
+                       catalog=_earn_catalog(db), age=age_on(p.dob, clock.today()))
 
 
 @router.post("/resume/parse")

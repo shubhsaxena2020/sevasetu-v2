@@ -213,6 +213,17 @@ def auth(client):
 
 
 @api
+def test_tailor_catalog_is_limited_and_vocab_cached(world):
+    from sevasetu.api.routes import tailor as route
+
+    with world.app.state.sessionmaker() as db:
+        cat = route._earn_catalog(db)
+        assert cat and {o.type for o in cat} <= tailor.EARN_TYPES
+        a, b = route._vocab(db), route._vocab(db)
+        assert a[0] is b[0] and a[1] is b[1]  # second call is served from the cache
+
+
+@api
 def test_api_trap_endpoint(world):
     r = world.get("/demo/trap")
     assert r.status_code == 200, r.text
