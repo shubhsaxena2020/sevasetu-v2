@@ -29,6 +29,13 @@ def world(raw, tmp_path_factory):
     os.environ["SEVASETU_NOW"] = synth.DEMO_NOW.isoformat()
     b = B.build(raw, n_people=40, seed=7)
     B.load(b, URL)
+    # v3 feeds only list type='project'; until the seed builds projects, treat the old miniature listings as projects
+    from sqlalchemy import create_engine, text
+
+    eng = create_engine(URL)
+    with eng.begin() as conn:
+        conn.execute(text("UPDATE opportunities SET type = 'project'"))
+    eng.dispose()
     from sevasetu.api.app import create_app
 
     app = create_app(URL, llm=LLM(mode="replay", api_key="", cache_dir=tmp_path_factory.mktemp("llm")))
@@ -96,7 +103,10 @@ def test_teen_sees_normal_access_except_18_plus(world):
     assert me["tier"] == "teen" and me["consent"]["status"] == "approved" and me["can_apply"]
     haz = next(o for o in b.opps if o.hazardous)
     assert c.get(f"/opportunities/{haz.id}", headers=h).json()["eligibility"] == {"ok": False, "reason": "age_18_plus"}
-    assert c.get("/opportunities/demo-react", headers=h).json()["eligibility"]["ok"]
+    assert c.get("/opportunities/demo-drive", headers=h).json()["eligibility"]["ok"]
+    # v3: under-18s never open an unverified poster's project
+    r = c.get("/opportunities/demo-react", headers=h)
+    assert r.status_code == 403 and r.json()["detail"]["error"] == "teen_unverified_poster"
 
 
 def test_apply_is_idempotent_and_respects_lanes_and_trust(world):

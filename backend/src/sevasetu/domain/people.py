@@ -3,6 +3,8 @@ from enum import StrEnum
 
 from pydantic import BaseModel, Field
 
+from .project import CauseArea, PayPref
+
 
 class Tier(StrEnum):
     teen = "teen"  # 15-17
@@ -44,12 +46,14 @@ class Fact(BaseModel):
 
 class Mandate(BaseModel):
     person_id: str
-    types: list[str]
-    min_fit: float = Field(0.7, ge=0, le=1)
+    types: list[str] = []  # legacy (pre-v3 listing types): still read from old bodies, ignored for projects
+    causes: list[CauseArea] = []  # cause areas the agent may pick; empty = any
+    pay_pref: PayPref = PayPref.any
+    min_fit: float = Field(0.7, ge=0, le=1)  # minimum match, as a fraction of 100
     cap_daily: int = Field(3, ge=0)
     cap_weekly: int = Field(10, ge=0)
-    cap_per_org: int = Field(1, ge=0)
-    comp_floor: float | None = None
+    cap_per_org: int = Field(1, ge=0)  # per poster
+    comp_floor: float | None = None  # legacy: read from old bodies, no longer used
     locations: list[str] = []
     excluded_orgs: list[str] = []
     approval_above: float | None = None  # EV above this needs the user's click

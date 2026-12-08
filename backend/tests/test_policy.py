@@ -22,7 +22,7 @@ def mandate(**kw):
 def opp(i, org="org1", type_=OppType.internship, lane=Lane.native, trust=1.0, min_age=15, **kw):
     mode = ApplyMode.native if lane is Lane.native else ApplyMode.external
     return Opportunity(id=i, type=type_, lane=lane, source=Source(id="s"), title=kw.pop("title", f"t{i}"),
-                       org=Org(id=org, name=org), apply=Apply(mode=mode), trust=Trust(score=trust),
+                       org=Org(id=org, name=org, verified=True), apply=Apply(mode=mode), trust=Trust(score=trust),
                        min_age=min_age, skills=kw.pop("skills", []), **kw)
 
 
@@ -38,12 +38,12 @@ def test_each_skip_reason():
     assert decide(cand(opp("1")), m=mandate(expires_at=NOW)).reason == "mandate_expired"
     assert decide(cand(opp("1")), person=teen).reason == "waiting_for_parent"
     assert decide(cand(opp("1", min_age=18)), person=teen, consent=ok_consent).reason == "age_18_plus"
-    assert decide(cand(opp("1", type_=OppType.hackathon))).reason == "type_not_in_mandate"
+    assert decide(cand(opp("1"), cause_area="health"), m=mandate(causes=["education"])).reason == "cause_not_in_mandate"
+    assert decide(cand(opp("1"), pay_kind="paid"), m=mandate(pay_pref="unpaid_only")).reason         == "pay_not_in_mandate_unpaid_only"
     assert decide(cand(opp("1")), m=mandate(excluded_orgs=["org1"])).reason == "org_excluded"
     assert decide(cand(opp("1", trust=0.3))).reason == "low_trust_0.30"
     assert decide(cand(opp("1"), duplicate=True)).reason == "duplicate"
     assert decide(cand(opp("1"), fit=0.62)).reason == "fit_0.62_below_0.70"
-    assert decide(cand(opp("1", comp=Comp(min=3000))), m=mandate(comp_floor=5000)).reason == "pay_below_floor"
     assert decide(cand(opp("1", location=Location(city="Pune"))), m=mandate(locations=["Lucknow"])).reason \
         == "location_not_in_mandate"
     assert decide(cand(opp("1")), counters=Counters(today=3)).reason == "cap_daily_reached"
@@ -52,11 +52,13 @@ def test_each_skip_reason():
 
 
 def test_consented_teen_and_remote_and_external():
-    assert decide(cand(opp("1")), person=teen, consent=ok_consent).action == "apply"
+    t = decide(cand(opp("1")), person=teen, consent=ok_consent)  # teens only ever get suggestions
+    assert (t.action, t.reason) == ("teen_suggested", "teen_clicks_to_apply")
+    assert decide(cand(opp("1"), poster_verified=False), person=teen, consent=ok_consent).reason         == "teen_unverified_poster"
     remote = opp("1", location=Location(city="Pune", remote=True))
     assert decide(cand(remote), m=mandate(locations=["Lucknow"])).action == "apply"
     ext = decide(cand(opp("1", lane=Lane.licensed)))
-    assert (ext.action, ext.reason) == ("ready_pack", "external_posting_human_submits")
+    assert (ext.action, ext.reason) == ("skip", "external_posting")
 
 
 def test_high_stakes_needs_a_click():
@@ -90,12 +92,13 @@ def test_run_digest_respects_caps_and_explains_every_skip():
     digest = run(adult, None, mandate(cap_per_org=2), cands, counters, TODAY, NOW)
     assert len(digest["applied"]) == 3  # daily cap
     assert counters.today == 3
-    assert [d.opp_id for d in digest["ready_pack"]] == ["ext"]
+    assert [d.opp_id for d in digest["skipped"] if d.reason == "external_posting"] == ["ext"]
     reasons = {d.opp_id: d.reason for d in digest["skipped"]}
     assert reasons["low"].startswith("fit_")
     assert sum(r == "cap_per_org_reached" for r in reasons.values()) == 2  # 3 per org, cap 2
     assert all(r for r in reasons.values())
-    total = sum(len(digest[k]) for k in ("applied", "needs_approval", "ready_pack", "skipped"))
+    total = sum(len(digest[k]) for k in ("applied", "needs_approval", "interview_suggested", "teen_suggested",
+                                         "skipped"))
     assert total == len(cands)
 
 
@@ -106,3 +109,23 @@ def test_near_duplicate_postings_pick_only_the_best():
     digest = run(adult, None, mandate(), cands, Counters(), TODAY, NOW)
     assert {d.opp_id for d in digest["applied"]} == {"s1", "s3"}
     assert [(d.opp_id, d.reason) for d in digest["skipped"]] == [("s2", "similar_to_one_already_chosen")]
+
+
+def test_v3_decision_rules_by_pay_and_poster():
+    paid = decide(cand(opp("1"), pay_kind="stipend"))
+    assert (paid.action, paid.approval_reason) == ("interview_suggested", "Stipend project")
+    assert decide(cand(opp("1"), pay_kind="paid")).approval_reason == "Paid project"
+    unv = decide(cand(opp("1"), poster_verified=False))
+    assert (unv.action, unv.approval_reason) == ("needs_approval", "Poster not verified")
+    assert decide(cand(opp("1"), poster_kind="individual", poster_verified=True)).action == "needs_approval"
+    free = decide(cand(opp("1")))
+    assert (free.action, free.approval_reason) == ("apply", None)
+
+
+def test_pay_pref_lattice():
+    from sevasetu.engines.policy import pay_allowed
+
+    ok = {p: {k for k in ("unpaid", "stipend", "paid") if pay_allowed(p, k)}
+          for p in ("unpaid_only", "stipend_ok", "paid_only", "any")}
+    assert ok == {"unpaid_only": {"unpaid"}, "stipend_ok": {"unpaid", "stipend"},
+                  "paid_only": {"stipend", "paid"}, "any": {"unpaid", "stipend", "paid"}}

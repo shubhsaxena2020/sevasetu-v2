@@ -193,7 +193,7 @@ Every screen needs four states: **loading** (a spinner with a short label), **em
 | `/trap` | The trap | Plain AI vs our agent on a project she does not fit | live `GET /demo/trap?person_id=&opportunity_id=` (`TrapResult`) | Two columns. Left "Plain AI": invented skills marked red, badge with unsupported-line count. Right "Our agent": only supported claims, "Not claimed", "Earn it instead". "Run it again" button |
 | `/resume-lab` | Try your resume | Upload a PDF, see extracted facts and matching projects | live `POST /resume/parse` (multipart, `ParseResult`) | PDF page with highlight boxes per fact, facts list, matches with matched/missing skills, guard warning if hidden text found |
 | `/parent-approval` | Parent approval | Teen asks a parent to approve | live `POST /consents` `{parent_email}`, then poll `GET /me` every 3 s | States: "Ask a parent to approve" (email field), "Waiting for parent" (link box + "Open as the parent" + "Send a new link"), approved. **v3:** a list "Projects waiting for your parent" (stipend/paid applications with state `needs_approval` and `parent_pending: true`) |
-| `/consent/:token` (public, no sidebar) | Parent consent | What the parent sees | live `GET /consents/link/{token}`, `POST /consents/link/{token}/decide`, `POST /demo/aadhaar-qr` (test QR), `POST /consents/link/{token}/withdraw` | "Your child (17) is asking you to approve their account", plain consent text and version, two QR inputs each with "Use a test QR", "Yes, I approve" / "No"; after approval show masked numbers only and the ledger entry number |
+| `/consent/:token` (public, no sidebar) | Parent consent | What the parent sees | live `GET /consents/link/{token}`, `POST /consents/link/{token}/decide`, `POST /demo/aadhaar-qr` (test QR), `POST /consents/link/{token}/withdraw` | "Your child (17) is asking you to approve their account", plain consent text and version, two QR inputs each with "Use a test QR", "Yes, I approve" / "No"; after approval show masked numbers only and the ledger entry number. **v3:** once approved, a section "Projects waiting for you" (`GET /consents/link/{token}/projects`, one card per project: title, poster badge, pay, "Payment goes to your account") with **Approve** / **Decline** buttons (`POST /consents/link/{token}/projects/{application_id}/decide`) |
 
 ### Poster and organiser (roles `poster`, `organiser`)
 
@@ -365,6 +365,17 @@ export interface HoursEntry {
 
 // TeamsResult members gain role: string | null. POST /teams/form body: {opportunity_id}.
 // ApplicationRow gains pay_kind, team_role, confirmed_hours, parent_pending: boolean.
+
+// Parent approves one specific stipend/paid project (public, same token as the consent link; 409 consent_not_approved
+// until the account itself is approved):
+// GET  /consents/link/{token}/projects -> { consent_id, projects: { application_id, opportunity_id, title, poster: Poster,
+//                                           pay_kind, pay_amount_inr, note }[] }
+// POST /consents/link/{token}/projects/{application_id}/decide {approve: boolean}
+//        -> { application_id, state: "submitted" | "skipped", approved, ledger_seq }   (404 if nothing is waiting)
+// On the parent page ("Projects waiting for you") show each project with its pay and "Payment goes to your account",
+// then Approve (the application is sent to the poster) or Decline (it is withdrawn from the teen's list with the
+// reason "parent declined this project"). A teen's interview Apply creates the application in `needs_approval` with
+// `parent_pending: true`, which is what /parent-approval lists.
 ```
 
 ---

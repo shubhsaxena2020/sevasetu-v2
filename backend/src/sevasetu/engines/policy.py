@@ -1,7 +1,11 @@
 """Career Agent policy engine + Application Budget.
 
 Plain code that the LLM cannot override. Every candidate gets exactly one decision:
-apply, needs_approval, ready_pack (external posting: the human submits) or skip(reason).
+  apply               unpaid project from a verified poster, adult, within caps (the only auto-apply)
+  interview_suggested stipend/paid project from a verified poster: the volunteer runs the application interview
+  needs_approval      anything from an unverified poster (or above the mandate's approval limit)
+  teen_suggested      every project for a teen: suggestion only, the teen presses Apply (parent approves paid ones)
+  skip(reason)        always with the first rule that failed
 """
 
 import math
@@ -11,10 +15,13 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 
 from sevasetu.domain.eligibility import can_apply
+from sevasetu.domain.eligibility import tier
 from sevasetu.domain.opportunity import Lane, Opportunity
-from sevasetu.domain.people import Consent, Mandate, Person
+from sevasetu.domain.people import Consent, Mandate, Person, Tier
+from sevasetu.domain.project import PayKind, PayPref, PosterKind
+from sevasetu.engines.match import Match
 
-POLICY_VERSION = "policy-2"
+POLICY_VERSION = "policy-3"
 MIN_TRUST = 0.5
 
 
@@ -26,6 +33,16 @@ class Candidate:
     value: float = 1.0  # user's value for this kind of outcome
     cost: float = 0.1  # effort/attention cost of one application
     duplicate: bool = False  # already applied in this dedup cluster
+    pay_kind: str = "unpaid"  # PayKind
+    poster_kind: str = "ngo"  # PosterKind
+    poster_verified: bool | None = None  # None: take it from opp.org.verified
+    cause_area: str | None = None
+    match: Match | None = None  # fit is match.score / 100 when the Career Agent sets it
+
+    @property
+    def verified(self) -> bool:
+        v = self.opp.org.verified if self.poster_verified is None else self.poster_verified
+        return bool(v) and self.poster_kind != PosterKind.individual
 
     @property
     def ev(self) -> float:
@@ -42,10 +59,25 @@ class Counters:
 @dataclass
 class Decision:
     opp_id: str
-    action: str  # apply | needs_approval | ready_pack | skip
+    action: str  # apply | needs_approval | interview_suggested | teen_suggested | skip
     reason: str
     ev: float = 0.0
     propensity: float | None = None  # logged for off-policy evaluation
+    approval_reason: str | None = None  # shown to the volunteer: why the agent asks first
+
+
+APPROVAL_ACTIONS = ("needs_approval", "interview_suggested", "teen_suggested")
+
+
+def pay_allowed(pref: PayPref, pay_kind: str) -> bool:
+    """unpaid_only: unpaid. stipend_ok: unpaid or stipend. paid_only: money (stipend or paid). any: all."""
+    if pref == PayPref.unpaid_only:
+        return pay_kind == PayKind.unpaid
+    if pref == PayPref.stipend_ok:
+        return pay_kind in (PayKind.unpaid, PayKind.stipend)
+    if pref == PayPref.paid_only:
+        return pay_kind in (PayKind.stipend, PayKind.paid)
+    return True
 
 
 def check(
@@ -68,8 +100,12 @@ def check(
     ok, why = can_apply(person, o, today, consent)
     if not ok:
         return skip(why)
-    if mandate.types and o.type.value not in mandate.types:
-        return skip("type_not_in_mandate")
+    if o.lane is not Lane.native:
+        return skip("external_posting")
+    if mandate.causes and c.cause_area not in {x.value for x in mandate.causes}:
+        return skip("cause_not_in_mandate")
+    if not pay_allowed(mandate.pay_pref, c.pay_kind):
+        return skip(f"pay_not_in_mandate_{mandate.pay_pref.value}")
     if o.org.id in mandate.excluded_orgs:
         return skip("org_excluded")
     if "prompt_injection" in o.trust.reasons:
@@ -80,16 +116,26 @@ def check(
         return skip("closed")
     if c.duplicate:
         return skip("duplicate")
+    if c.match is not None and c.match.skip_reason:
+        return skip(c.match.skip_reason)
     if c.fit < mandate.min_fit:
         return skip(f"fit_{c.fit:.2f}_below_{mandate.min_fit:.2f}")
-    if mandate.comp_floor is not None and o.comp.min is not None and o.comp.min < mandate.comp_floor:
-        return skip("pay_below_floor")
-    if mandate.locations and not o.location.remote:
+    if mandate.locations and not o.location.remote and c.match is None:
         places = {p.lower() for p in mandate.locations}
         if not {(o.location.city or "").lower(), (o.location.district or "").lower()} & places:
             return skip("location_not_in_mandate")
-    if o.lane is not Lane.native:
-        return Decision(o.id, "ready_pack", "external_posting_human_submits", c.ev)
+    is_teen = tier(person, today) is Tier.teen
+    if is_teen:
+        if not c.verified:
+            return skip("teen_unverified_poster")
+        why = ("Your parent approves this project and receives the payment" if c.pay_kind != PayKind.unpaid
+               else "Teens apply with their own click")
+        return Decision(o.id, "teen_suggested", "teen_clicks_to_apply", c.ev, approval_reason=why)
+    if not c.verified:
+        return Decision(o.id, "needs_approval", "poster_not_verified", c.ev, approval_reason="Poster not verified")
+    if c.pay_kind != PayKind.unpaid:
+        return Decision(o.id, "interview_suggested", f"{c.pay_kind}_project_interview", c.ev,
+                        approval_reason=f"{c.pay_kind.capitalize()} project")
     if counters.today >= mandate.cap_daily:
         return skip("cap_daily_reached")
     if counters.week >= mandate.cap_weekly:
@@ -97,13 +143,14 @@ def check(
     if counters.per_org.get(o.org.id, 0) >= mandate.cap_per_org:
         return skip("cap_per_org_reached")
     if mandate.approval_above is not None and c.ev > mandate.approval_above:
-        return Decision(o.id, "needs_approval", "high_stakes_needs_click", c.ev)
+        return Decision(o.id, "needs_approval", "high_stakes_needs_click", c.ev,
+                        approval_reason="Above your approval limit")
     return Decision(o.id, "apply", "ok", c.ev)
 
 
 def _features(c: Candidate) -> set[str]:
     o = c.opp
-    return {f"type:{o.type.value}", f"org:{o.org.id}"} | {f"skill:{s.lower()}" for s in o.skills[:5]}
+    return {f"type:{c.cause_area or o.type.value}", f"org:{o.org.id}"} | {f"skill:{s.lower()}" for s in o.skills[:5]}
 
 
 def select_budget(
@@ -151,7 +198,7 @@ def run(
     now: datetime,
     seed: int = 0,
 ) -> dict:
-    """One agent pass. Returns the digest: applied, needs approval, ready packs and every skip."""
+    """One agent pass. Returns the digest: applied, needs approval, interview suggested, teen suggested and every skip."""
     passed: list[Candidate] = []
     decisions: dict[str, Decision] = {}
     for c in cands:
@@ -162,7 +209,7 @@ def run(
     # near-duplicate postings (same title once a trailing " #<n>" is dropped): keep only the best one
     seen: set[str] = set()
     for c in sorted(cands, key=lambda c: (-c.ev, c.opp.id)):
-        if decisions[c.opp.id].action not in ("apply", "needs_approval"):
+        if decisions[c.opp.id].action == "skip":
             continue
         key = re.sub(r"\s*#\d+\s*$", "", c.opp.title).strip().lower()
         if key in seen:
@@ -192,11 +239,22 @@ def run(
     for c in passed:
         if c.opp.id not in picked_ids and decisions[c.opp.id].action == "apply":
             decisions[c.opp.id] = Decision(c.opp.id, "skip", "budget_lower_value", c.ev)
+    # suggestions for the human to act on are not auto-applications, so the daily and per-poster caps do not apply;
+    # a week's worth at most, best first, so the digest stays readable
+    shown = 0
+    for c in sorted(cands, key=lambda c: (-c.ev, c.opp.id)):
+        if decisions[c.opp.id].action not in APPROVAL_ACTIONS:
+            continue
+        if shown >= max(mandate.cap_weekly, 1):
+            decisions[c.opp.id] = Decision(c.opp.id, "skip", "budget_lower_value", c.ev)
+        else:
+            shown += 1
     by = lambda a: [d for d in decisions.values() if d.action == a]  # noqa: E731
     return {
         "policy_version": POLICY_VERSION,
         "applied": by("apply"),
         "needs_approval": by("needs_approval"),
-        "ready_pack": by("ready_pack"),
+        "interview_suggested": by("interview_suggested"),
+        "teen_suggested": by("teen_suggested"),
         "skipped": by("skip"),
     }

@@ -32,6 +32,13 @@ def story(raw, tmp_path_factory):
     os.environ["SEVASETU_NOW"] = synth.DEMO_NOW.isoformat()
     b = B.build(raw, n_people=40, seed=7)
     B.load(b, URL)
+    # v3 feeds only list type='project'; until the seed builds projects, treat the old miniature listings as projects
+    from sqlalchemy import create_engine, text
+
+    eng = create_engine(URL)
+    with eng.begin() as conn:
+        conn.execute(text("UPDATE opportunities SET type = 'project'"))
+    eng.dispose()
     from sevasetu.api.app import create_app
 
     app = create_app(URL, llm=LLM(mode="replay", api_key="", cache_dir=tmp_path_factory.mktemp("llm")))
@@ -114,9 +121,11 @@ def test_beat_c_career_agent_digest_has_a_reason_for_every_skip_and_the_story_po
     run = c.post("/agent/run", headers=h)
     assert run.status_code == 200, run.text
     d = run.json()
-    picks = {x["opportunity_id"] for x in d["applied"] + d["needs_approval"]}
+    # v3: Aarti is 16, so the agent only suggests; nothing is applied or queued for her
+    assert d["applied"] == [] and d["needs_approval"] == [] and "ready_pack" not in d
+    picks = {x["opportunity_id"] for x in d["teen_suggested"]}
     assert {"demo-drive", "demo-hack"} <= picks
-    assert len(d["applied"]) <= 3 and all(x["fit"] >= 0.7 for x in d["applied"] + d["needs_approval"])
+    assert all(x["fit"] >= 0.7 and x["match"]["score"] >= 70 for x in d["teen_suggested"])
     assert d["skipped"] and all(s["reason"] for s in d["skipped"])
     assert not picks & {"demo-scam", demo.INJECT, "demo-hack-unstop", "demo-hack-devpost"}  # copies collapse into one card
     steps = c.get(f"/agent/runs/{d['run_id']}", headers=h).json()["steps"]

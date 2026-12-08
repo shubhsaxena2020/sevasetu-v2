@@ -311,7 +311,8 @@ def eval_matching_and_spray(n_users: int = 120, n_opps: int = 300, pool: int = 4
         spray_sl += truth_short(w, u, cands[hit])
         spray_hit_users += bool(hit.any())
         # mandate: the real policy engine, fit above the bar, caps, EV ranking
-        cs = [policy.Candidate(opps[c], fit=float(f), p_response=round(0.15 + 0.5 * float(f), 3), value=1.0)
+        cs = [policy.Candidate(opps[c], fit=float(f), p_response=round(0.15 + 0.5 * float(f), 3), value=1.0,
+                           poster_verified=True)
               for c, f in zip(cands, fits)]
         dig = policy.run(adult, None, mandate, cs, policy.Counters(), now.date(), now, seed=u)
         chosen = [int(d.opp_id.split("-")[1]) for d in dig["applied"]]

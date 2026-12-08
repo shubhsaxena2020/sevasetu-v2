@@ -151,3 +151,72 @@ def withdraw(token: str, db: DB) -> dict:
     log_event(db, "parent", "consent.withdrawn", c.id, teen, {"ledger_seq": entry.seq})
     db.commit()
     return {"consent_id": c.id, "status": "withdrawn", "ledger_seq": entry.seq}
+
+
+# --- the parent approves one specific paid project (concept v3) ----------------------------------------------
+
+
+def _pending_projects(db, c: m.Consent):
+    rows = db.execute(select(m.Application, m.Opportunity, m.Org)
+                      .join(m.Opportunity, m.Opportunity.id == m.Application.opportunity_id)
+                      .join(m.Org, m.Org.id == m.Opportunity.org_id)
+                      .where(m.Application.person_id == c.teen_id, m.Application.state == "needs_approval")
+                      .order_by(m.Application.created_at)).all()
+    return [r for r in rows if (r[0].docs or {}).get("parent_pending")]
+
+
+def _live_link(db, token: str) -> m.Consent:
+    c = _by_token(db, token)
+    if c.status != "approved":
+        raise HTTPException(409, {"error": "consent_not_approved",
+                                  "message": "approve your child's account first; then you can approve projects"})
+    return c
+
+
+@router.get("/link/{token}/projects")
+def pending_projects(token: str, db: DB) -> dict:
+    """Paid and stipend projects the teen has asked to join and that wait for this parent."""
+    from .. import matching
+
+    c = _live_link(db, token)
+    return {"consent_id": c.id, "projects": [
+        {"application_id": a.id, "opportunity_id": o.id, "title": o.title, "poster": matching.poster(org),
+         "pay_kind": o.pay_kind, "pay_amount_inr": o.pay_amount_inr,
+         "note": "Payment for this project goes to your account."} for a, o, org in _pending_projects(db, c)]}
+
+
+class ProjectDecideIn(BaseModel):
+    approve: bool
+
+
+@router.post("/link/{token}/projects/{application_id}/decide")
+def decide_project(token: str, application_id: str, body: ProjectDecideIn, db: DB) -> dict:
+    from sevasetu.domain.application import Actor, State
+    from sevasetu.services import move
+
+    from .. import convert
+
+    c = _live_link(db, token)
+    got = convert.load_application(db, application_id)
+    if got is None or got[0].person_id != c.teen_id or not (got[0].docs or {}).get("parent_pending") \
+            or got[0].state != "needs_approval":
+        raise HTTPException(404, "no such project waiting for you")
+    row, app = got
+    teen = db.get(m.Person, c.teen_id)
+    salt = secrets.token_bytes(16)
+    commitment = ledger.commit({"consent_id": c.id, "application_id": row.id, "decision": body.approve}, salt)
+    entry = ledger_append(db, LedgerKind.consent, commitment)
+    row.docs = {**(row.docs or {}), "parent_pending": False,
+                "parent_decision": {"approved": body.approve, "ledger_seq": entry.seq, "salt": salt.hex(),
+                                    "at": clock.now().isoformat()}}
+    if body.approve:
+        move(db, row, app, State.submitted, Actor.applicant, "approved by parent", person=teen)
+    else:
+        move(db, row, app, State.skipped, Actor.applicant, "parent declined this project", person=teen)
+    iv = db.scalars(select(m.Interview).where(m.Interview.application_id == row.id)).first()
+    if iv:
+        iv.status = "applied" if body.approve else "abandoned"
+    log_event(db, "parent", "consent.project_approved" if body.approve else "consent.project_declined", row.id, teen,
+              {"consent_id": c.id, "ledger_seq": entry.seq})
+    db.commit()
+    return {"application_id": row.id, "state": row.state, "approved": body.approve, "ledger_seq": entry.seq}
