@@ -64,7 +64,7 @@ Do this before declining anyone, so the coach in step 5 can compare Aarti with r
 ### 4. Decline Aarti, with a reason
 
 1. Find the row with alias **C-4608D** (that is `alias("app-demo-gig-p-aarti", 1)`). Scroll down or press its chevron to show its evidence.
-2. Press **Decline**. In the "Reason code (required)" menu choose **A must-have criterion is missing**.
+2. Press **Decline**. In the "Decline reason" menu choose **A must-have criterion is missing**.
 3. Press **Confirm decline**. The row says "you chose decline", and the line under the buttons says the reason is
    logged and shown to the applicant.
 
@@ -122,12 +122,17 @@ Do this before declining anyone, so the coach in step 5 can compare Aarti with r
 
 1. Sidebar persona **Kabir** (age 17). Sidebar, **Parent approval**.
 2. If the page shows "Ask a parent to approve": type any email like `parent@example.com` and press **Send approval request**.
-   If it shows "Waiting for parent" with a link box, use that. If the link box is missing, use
-   "Send a new link" with an email.
+   After a demo reset it usually opens on "Waiting for parent" with no link box: use "Send a new link" with an email.
 3. The page shows "Waiting for parent". Press **Open as the parent** (opens a new tab; email is not wired in the demo).
 4. In the parent tab: "Your child (17) is asking you to approve their account". Press **Use a test QR** under
    "Your Aadhaar QR", then **Use a test QR** under "Your child's Aadhaar QR". Then **Yes, I approve**.
 5. Back in the first tab, within a few seconds, the page switches to approved on its own (it checks every 3 s).
+
+## Backup video
+
+If the live demo fails, play `ai-kaushal-research/sevasetu-v2/video/backup-demo.mp4` (4:47, chapters in
+`chapters.txt`). Re-record after any UI change: reset a separate DB, start the API on 8020 and Vite on 5180, then
+`python scripts/record_backup_video.py --out video --slow 0.8` (full steps in the script's docstring).
 
 ## If something breaks
 
