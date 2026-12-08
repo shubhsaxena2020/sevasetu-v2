@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from sevasetu.api import convert
 from sevasetu.db import models as m
 from sevasetu.domain.ranking import Met, RankResult, Rubric
-from sevasetu.engines import evidence, ranker
+from sevasetu.engines import calibration, evidence, ranker
 
 K_MIN = 5
 SHORTLISTED = ("shortlisted", "advanced", "offered", "accepted")
@@ -31,9 +31,12 @@ def _facts(db: Session, ids) -> list:
 def estimate(rubric: Rubric, facts) -> dict:
     ev = evidence.extract(rubric, facts)
     s = ranker.score(rubric, ev)
-    pct, lo, hi = ranker.Calibrator().predict(s)
+    pct, lo, hi = calibration.default().predict(s)
     return {"score": round(s, 3), "qualifying_pct": round(pct, 1), "ci": [round(lo, 1), round(hi, 1)],
-            "gaps": ranker.gaps(rubric, ev), "evidence": [e.model_dump(mode="json") for e in ev]}
+            "n": calibration.default().n, "calibrator": f"{calibration.VERSION} (simulated outcomes)",
+            "gaps": ranker.gaps(rubric, ev), "evidence": [e.model_dump(mode="json") for e in ev],
+            "ignored": [{"fact_id": f.id, "reason": "repeats the posting's own words and adds nothing new"}
+                        for f in evidence.echoes(rubric, facts)]}
 
 
 def winning_profile(db: Session, rubric: Rubric) -> dict:
@@ -91,4 +94,8 @@ def simulate(db: Session, app_row: m.Application, add_fact_ids: list[str]) -> di
     attached = list((app_row.docs or {}).get("fact_ids", []))
     before = estimate(rubric, _facts(db, attached))
     after = estimate(rubric, _facts(db, attached + [i for i in add_fact_ids if i not in attached]))
-    return {"before": before, "after": after, "lift": round(after["qualifying_pct"] - before["qualifying_pct"], 1)}
+    out = {"before": before, "after": after, "lift": round(after["qualifying_pct"] - before["qualifying_pct"], 1)}
+    if [i for i in after["ignored"] if i not in before["ignored"]] and after["score"] == before["score"]:
+        out["explanation"] = ("Your score did not move: the facts you added only repeat the posting's own words. "
+                               "Add proof (a verified credential, a document, or a described project) instead.")
+    return out

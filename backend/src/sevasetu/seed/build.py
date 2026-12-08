@@ -76,7 +76,7 @@ def build(raw: str, n_people: int = 2000, seed: int = 7, sizes: dict | None = No
     people = synth.people(raw, n_people, seed)
     new_people, apps = demo.applicant_pool(people)
     people = [*people, *new_people]
-    mandates = [Mandate(person_id=demo.AARTI, types=TYPES, min_fit=0.7, cap_daily=3, cap_weekly=10, cap_per_org=1,
+    mandates = [Mandate(person_id=demo.AARTI, types=TYPES, min_fit=0.7, cap_daily=3, cap_weekly=10, **demo.AARTI_MANDATE,
                         expires_at=synth.DEMO_NOW.replace(year=2027), version=1)]
 
     sources = [{"id": "demo-native", "lane": "native", "url": None, "terms_url": None, "licence": "synthetic demo data",

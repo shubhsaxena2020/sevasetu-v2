@@ -74,7 +74,8 @@ class Calibrator:
     n: int = 0
     version: str = "uncalibrated"
 
-    def fit(self, scores, labels, n_boot: int = 200, seed: int = 7, version: str = "iso-1") -> "Calibrator":
+    def fit(self, scores, labels, n_boot: int = 200, seed: int = 7, version: str = "iso-1",
+            smooth: float = 0.0) -> "Calibrator":
         x = np.asarray(scores, dtype=float)
         y = np.asarray(labels, dtype=float)
         if len(x) < 2 or len(set(y)) < 2:
@@ -90,8 +91,17 @@ class Calibrator:
             boots.append(IsotonicRegression(y_min=0, y_max=1, out_of_bounds="clip").fit(x[idx], y[idx]).predict(self.grid))
         b = np.vstack(boots) if boots else np.vstack([self.mean])
         self.lo, self.hi = np.percentile(b, 5, axis=0), np.percentile(b, 95, axis=0)
+        if smooth:  # a Gaussian blur of a monotone curve is monotone, and it removes the step plateaus
+            self.mean, self.lo, self.hi = (self._blur(a, smooth) for a in (self.mean, self.lo, self.hi))
         self.n, self.version = len(x), version
         return self
+
+    def _blur(self, a: np.ndarray, sigma: float) -> np.ndarray:
+        step = float(self.grid[1] - self.grid[0])
+        k = np.exp(-0.5 * (np.arange(-4 * int(np.ceil(sigma / step)), 4 * int(np.ceil(sigma / step)) + 1) * step / sigma) ** 2)
+        k /= k.sum()
+        pad = (len(k) - 1) // 2
+        return np.convolve(np.pad(a, pad, mode="edge"), k, mode="valid")
 
     def predict(self, s: float) -> tuple[float, float, float]:
         """(pct, ci_low, ci_high) in 0-100. Uncalibrated falls back to the raw score with a wide CI."""
