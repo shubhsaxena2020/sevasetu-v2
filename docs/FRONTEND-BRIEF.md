@@ -235,12 +235,18 @@ or update the runbook).
 3. **Shortlist the top 5**, then **decline Aarti** (alias C-4608D) with a reason.
 4. **Aarti, Applications, Why not selected?:** 58%, group view of 5 shortlisted, link a verified credential, 58% counts
    up to 74% (71 to 77).
-5. **Aarti, My agent:** applied to unpaid projects from verified posters by itself, asked first for the rest, suggested
-   an interview for a stipend project; open the **application interview**, accept two suggested answers, see the
-   truth-gated draft, "Send to my parent" (she is 16). Agent X-ray.
-6. **Awadh Code Club, Confirm hours then Proof ledger:** confirm Aarti's logged hours, issue the credential ("Confirmed
-   by a verified institution", "Mentor in a team of 3"), QR, a judge scans it, tamper test, restore.
-7. **Awadh Code Club, Team Agent:** teams with roles from accepted volunteers; one unplaced with a reason.
+5. **Aarti, My agent:** she is 16, so the agent applies to nothing by itself: it lists "Suggested for you" (about 10
+   projects, each with its match reason) and shows what it skipped and why (e.g. "Poster not verified", which teens
+   never see). Open **Design posters for a digital literacy camp** (stipend Rs 2,000) and start the **application
+   interview**: 5 questions with suggested answers, "Skipped 2 questions your profile already answers", the
+   truth-gated draft, then **Send to my parent**. Agent X-ray. (An adult volunteer's agent would apply to unpaid
+   projects from verified posters by itself; say this in one line.)
+6. **Awadh Code Club, Confirm hours, Team Agent, Proof ledger:** confirm Aarti's 3 logged sessions (9 hours); form
+   teams (Aarti becomes the **Designer** in a team of 4, one volunteer unplaced because no team shares their
+   language); issue the credential ("Confirmed by a verified institution", Designer, 9 hours), QR, a judge scans it,
+   tamper test, restore.
+7. **Gomti Reading Circle, Post a project:** (optional, if time) post a project; Scam Shield and the unpaid-labour
+   check run live.
 8. **Platform admin, Review queue then Gate Room:** a company's "unpaid" website build held as possible unpaid labour;
    Gate Room A approved, B blocked on parity, approve-anyway refused.
 9. **Kabir, Parent approval:** parent tab, test QRs, approve, the teen tab flips to approved within 3 s.
@@ -363,7 +369,21 @@ export interface HoursEntry {
 //   assurance: Assurance; team_role: string | null; hours: number
 // POST /credentials body changes to {application_id, achievement, skills, team_role?} (hours come from confirmed logs)
 
-// TeamsResult members gain role: string | null. POST /teams/form body: {opportunity_id}.
+// TeamsResult: `teams` stays string[][]; new `members: {id, person_id, role}[][]` and `role_coverage: "full" | "partial"`.
+//   POST /teams/form body: {opportunity_id} (poster or organiser of that project; teams come from its accepted volunteers).
+// GET /credentials/{id} returns the signed document with confirmed_by, assurance, team_role, hours added BESIDE it (not
+//   signed). Never send that object to POST /verify/credential expecting the extras to be checked; the QR link
+//   (public_verify_url) carries only the clean signed document.
+// GET /postings/{id}/hours: `name` is always null (no API shows volunteer names to posters); show the alias.
+// GET /analytics/coverage gains by_cause: { rows: { cause, volunteers, projects, projects_per_100_volunteers, flag }[],
+//   min_people, gap_below, causes_total, causes_shown, causes_suppressed, projects_without_a_listed_cause }
+//   (causes with fewer than 10 interested volunteers are suppressed).
+// More v3 error codes: rating_not_allowed (409), paid_on_time_required / paid_on_time_not_applicable (422),
+//   no_confirmed_hours (409), not_enough_accepted (409), domain_not_accepted / darpan_format / method_not_allowed (422),
+//   hours_required / reason_required (422), not_held (409), interview_not_needed (409), consent_not_approved (409).
+// Behaviour notes: a person's feed leaves out projects that fail a hard rule, and `total` counts only what is listed;
+//   GET /opportunities/{id} returns 404 for a held project unless you are its poster or an admin; pay_pref
+//   "paid_only" means stipend or paid, "stipend_ok" means unpaid or stipend.
 // ApplicationRow gains pay_kind, team_role, confirmed_hours, parent_pending: boolean.
 
 // Parent approves one specific stipend/paid project (public, same token as the consent link; 409 consent_not_approved

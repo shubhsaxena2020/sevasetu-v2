@@ -162,11 +162,13 @@ destroy the key and their name and contact can never be read again, while the le
 3. **Human decides.** The poster shortlists 5 and declines Aarti (16) with a reason.
 4. **Aarti sees why.** The coach shows 58%; linking one verified credential takes it to 74%. An estimate; nothing
    real changed.
-5. **Aarti's agent.** It applies to unpaid projects by itself, asks first for paid ones, and runs the application
-   interview for a paid one. The X-ray shows every step and cost.
-6. **Proof.** Awadh Code Club confirms Aarti's hours; a credential with a QR is issued; a judge scans it on their
-   own phone; the tamper test breaks exactly one ledger entry.
-7. **Teams.** The Team Agent forms teams with roles from accepted volunteers.
+5. **Aarti's agent.** She is 16, so it only suggests; it never applies for a teen by itself. For a stipend project it
+   runs the application interview (suggested answers, questions her profile already answers are skipped) and the
+   result goes to her parent, not the poster. The X-ray shows every step and cost.
+6. **Proof and teams.** Awadh Code Club confirms Aarti's hours; the Team Agent puts her in a team of 4 as the Designer;
+   a credential with a QR is issued ("Confirmed by a verified institution"); a judge scans it on their own phone; the
+   tamper test breaks exactly one ledger entry.
+7. **Unpaid-labour check.** The admin's review queue shows a company's "unpaid" website build held for review.
 8. **Safe learning.** In the Gate Room, model A passes and is approved; model B is more accurate but unfair, and is blocked.
 9. **Kabir (17) and his parent.** The parent approves with an Aadhaar QR check; we keep only the masked number.
 
