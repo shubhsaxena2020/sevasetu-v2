@@ -92,6 +92,18 @@ def test_trap_naive_invents_react_ours_refuses_and_points_to_a_way_to_earn_it():
     assert earn[0]["opportunity_id"] in {"demo-hack", "demo-drive"} and ours["gaps"][0]["claimed"] is False
 
 
+def test_trap_verdict_lists_only_real_skills_deduped_case_insensitively():
+    # the DB-wide skill vocabulary carries junk tokens and case variants of real skills
+    vocab = VOCAB | {"experience", "team", "css", "javascript"}
+    t = tailor.trap(None, demo.AARTI, AARTI, POSTINGS["demo-react"], skill_vocab=vocab, org_vocab=ORGS,
+                    catalog=list(POSTINGS.values()), age=16)
+    inv = t["naive"]["invented_skills"]
+    assert len(inv) == len({s.lower() for s in inv})
+    assert not {s.lower() for s in inv} & {"experience", "team"}
+    assert {"React", "JavaScript", "CSS"} <= set(inv)
+    assert "experience" not in t["verdict"]
+
+
 def test_other_peoples_facts_cannot_be_cited():
     stranger = Fact(id="f-x", person_id="someone-else", kind=FactKind.skill, value="React",
                     source=FactSource.document)
