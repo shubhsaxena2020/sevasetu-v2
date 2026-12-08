@@ -8,11 +8,11 @@ export SEVASETU_NOW="2026-12-09T10:00:00+05:30"
 export LLM_MODE="${LLM_MODE:-replay}"
 unset _pw _root
 # Live AI (opt-in): SEVASETU_LLM=live source scripts/dev-env.sh
-# Uses the local 9Router with the OpenCode Go provider; mode "record" saves every call so the stage
+# Uses the local 9Router with the OpenCode Go provider (glm-5.3-flash follows our strict JSON schemas; deepseek-v4.1-flash returned wrong keys); mode "record" saves every call so the stage
 # demo can replay it offline. Interim until the event's OpenAI credits are claimed.
 if [ "${SEVASETU_LLM:-}" = "live" ]; then
   export LLM_BASE_URL="http://127.0.0.1:20128/v1"
   export LLM_API_KEY="${NINEROUTER_API_KEY:-}"
-  export LLM_MODEL="${LLM_MODEL_OVERRIDE:-opencode-go/deepseek-v4.1-flash}"
+  export LLM_MODEL="${LLM_MODEL_OVERRIDE:-opencode-go/glm-5.3-flash}"
   export LLM_MODE="record"
 fi
