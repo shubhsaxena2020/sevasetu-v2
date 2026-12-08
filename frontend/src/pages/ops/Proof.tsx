@@ -8,7 +8,8 @@ import { Badge, Button, Card, cx, Empty, ErrorBox, PageHeader, SectionTitle, Spi
 import { verifyUrl } from "../seeker/Passport";
 
 const short = (h: string) => `${h.slice(0, 8)}…${h.slice(-4)}`;
-const KIND: Record<string, string> = { credential: "Credential issued", decision: "Decision recorded", consent: "Consent recorded" };
+const KIND: Record<string, string> = { credential: "Credential issued", decision: "Decision recorded", consent: "Consent recorded", contribution: "Contribution recorded" };
+const kindLabel = (k: string) => KIND[k] ?? `${k.charAt(0).toUpperCase()}${k.slice(1)}`;
 
 export default function Proof() {
   const { persona } = useSession();
@@ -192,15 +193,15 @@ function Chain({ tick }: { tick: number }) {
             <Empty title="No entries yet">Entries appear when contributions are confirmed or a model is approved.</Empty>
           ) : (
             <Card className="divide-y divide-line overflow-hidden">
-              {data.entries.map((e, i) => {
+              {[...data.entries].reverse().map((e, i, rows) => {
                 const isBad = bad === e.seq;
                 const after = broken && bad != null && e.seq > bad;
-                const prev = data.entries[i - 1];
+                const prev = rows[i + 1]; // newest first, so the entry it chains to is the next row
                 return (
                   <div key={e.seq} className={cx("flex flex-wrap items-center gap-x-5 gap-y-1 px-6 py-3.5 transition-colors", isBad && "bg-danger-soft", after && "bg-warn-soft/60")}>
                     <span className={cx("grid size-9 shrink-0 place-items-center rounded-lg font-mono text-sm font-bold ring-1 ring-inset", isBad ? "bg-danger text-white ring-danger" : "bg-paper text-muted ring-line")}>{e.seq}</span>
                     <div className="min-w-0 flex-1 basis-48">
-                      <p className={cx("font-bold", isBad && "text-danger")}>{KIND[e.kind] ?? e.kind}</p>
+                      <p className={cx("font-bold", isBad && "text-danger")}>{kindLabel(e.kind)}</p>
                       <p className="flex items-center gap-1.5 font-mono text-xs text-muted" title={e.entry_hash}>
                         {prev && <Link2 className="size-3 text-faint" />} {short(e.entry_hash)}
                         {prev && <span className="text-faint">chained to #{prev.seq}</span>}
