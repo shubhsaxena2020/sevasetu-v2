@@ -74,4 +74,5 @@ def test_distribution_shift_changes_truth_and_parity_is_reported():
 
 def test_types_cover_all_opportunity_types():
     from sevasetu.domain.opportunity import OppType
-    assert TYPES == [t.value for t in OppType]
+    # the simulator keeps the original 7 types (Gate Room numbers stay reproducible); "project" is concept v3
+    assert TYPES == [t.value for t in OppType if t != OppType.project]

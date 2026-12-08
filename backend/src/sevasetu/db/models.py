@@ -31,6 +31,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from sevasetu.domain.application import Actor, State
 from sevasetu.domain.opportunity import Lane, OppType
 from sevasetu.domain.people import ConsentStatus, FactKind, FactSource
+from sevasetu.domain.project import Assurance, CauseArea, Mode, PayKind, PosterKind, TravelRadius
 from sevasetu.domain.records import LedgerKind
 
 from .base import EMBED_DIM, Base
@@ -71,8 +72,11 @@ class Org(Base):
     domain: Mapped[str | None] = mapped_column(Text)
     verified: Mapped[bool] = mapped_column(Boolean, server_default="false", nullable=False)
     trust_tier: Mapped[int] = mapped_column(Integer, server_default="0", nullable=False)
+    kind: Mapped[str] = mapped_column(String, server_default="ngo", nullable=False)  # PosterKind
+    verified_by: Mapped[str | None] = mapped_column(Text)  # how: ".gov.in domain", "NGO Darpan (mock)", ...
     created_at: Mapped[datetime] = _now()
-    __table_args__ = (CheckConstraint("trust_tier BETWEEN 0 AND 3", name="trust_tier"),)
+    __table_args__ = (CheckConstraint("trust_tier BETWEEN 0 AND 3", name="trust_tier"),
+                      CheckConstraint(_in("kind", PosterKind), name="kind"))
 
 
 class Opportunity(Base):
@@ -104,6 +108,12 @@ class Opportunity(Base):
     dedup_cluster_id: Mapped[str | None] = mapped_column(String)
     trust_score: Mapped[float] = mapped_column(Float, server_default="1.0", nullable=False)
     trust_reasons: Mapped[list[str]] = mapped_column(ARRAY(String), server_default="{}", nullable=False)
+    # projects (concept v3); hours_per_week and days live in `schedule`
+    pay_kind: Mapped[str] = mapped_column(String, server_default="unpaid", nullable=False)
+    pay_amount_inr: Mapped[float | None] = mapped_column(Float)  # stated up front for stipend/paid
+    cause_area: Mapped[str | None] = mapped_column(String)
+    mode: Mapped[str] = mapped_column(String, server_default="onsite", nullable=False)
+    review_flags: Mapped[list[str]] = mapped_column(ARRAY(String), server_default="{}", nullable=False)
     embedding = mapped_column(Vector(EMBED_DIM))
     search = mapped_column(
         TSVECTOR,
@@ -121,6 +131,10 @@ class Opportunity(Base):
         CheckConstraint("NOT hazardous OR min_age = 18", name="hazardous_18"),
         CheckConstraint("lane = 'native' OR apply->>'mode' = 'external'", name="external_lane_apply"),
         CheckConstraint("trust_score BETWEEN 0 AND 1", name="trust_score"),
+        CheckConstraint(_in("pay_kind", PayKind), name="pay_kind"),
+        CheckConstraint("pay_kind = 'unpaid' OR pay_amount_inr > 0", name="pay_stated"),
+        CheckConstraint(f"cause_area IS NULL OR {_in('cause_area', CauseArea)}", name="cause_area"),
+        CheckConstraint(_in("mode", Mode), name="mode"),
         UniqueConstraint("source_id", "external_id", name="uq_opportunities_source_external"),
         Index("ix_opportunities_search", "search", postgresql_using="gin"),
         Index("ix_opportunities_skills", "skills", postgresql_using="gin"),
@@ -146,9 +160,14 @@ class Person(Base):
     dob: Mapped[date] = mapped_column(Date, nullable=False)
     guardian_consent_id: Mapped[str | None] = mapped_column(String)
     district: Mapped[str | None] = mapped_column(Text)
+    state: Mapped[str | None] = mapped_column(Text)
+    interests: Mapped[list[str]] = mapped_column(ARRAY(String), server_default="{}", nullable=False)  # CauseArea
+    availability: Mapped[dict] = mapped_column(JSONB, server_default="{}", nullable=False)  # project.Availability
+    travel_radius: Mapped[str] = mapped_column(String, server_default="district", nullable=False)
     prefs_vector = mapped_column(Vector(EMBED_DIM))
     synthetic: Mapped[bool] = mapped_column(Boolean, server_default="false", nullable=False)  # SevaSim
     created_at: Mapped[datetime] = _now()
+    __table_args__ = (CheckConstraint(_in("travel_radius", TravelRadius), name="travel_radius"),)
 
 
 class PersonKey(Base):
@@ -239,6 +258,7 @@ class Application(Base):
     state: Mapped[str] = mapped_column(String, server_default="draft", nullable=False)
     skip_reason: Mapped[str | None] = mapped_column(Text)
     docs: Mapped[dict] = mapped_column(JSONB, server_default="{}", nullable=False)
+    team_role: Mapped[str | None] = mapped_column(String)  # set by the Team Agent
     created_at: Mapped[datetime] = _now()
     updated_at: Mapped[datetime] = _now()
     __table_args__ = (
@@ -318,6 +338,64 @@ class CoachReportRow(Base):
     created_at: Mapped[datetime] = _now()
 
 
+# --- projects: hours, poster ratings, application interviews ------------------------------
+
+
+class HoursLog(Base):
+    """The volunteer logs hours; the poster confirms or edits them. Only confirmed hours reach a credential."""
+
+    __tablename__ = "hours_logs"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    application_id: Mapped[str] = mapped_column(ForeignKey("applications.id", ondelete="CASCADE"), nullable=False)
+    hours: Mapped[float] = mapped_column(Float, nullable=False)
+    work_date: Mapped[date | None] = mapped_column(Date)
+    note: Mapped[str | None] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String, server_default="logged", nullable=False)
+    confirmed_hours: Mapped[float | None] = mapped_column(Float)
+    reason: Mapped[str | None] = mapped_column(Text)  # poster's reason for an edit or rejection
+    logged_at: Mapped[datetime] = _now()
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    __table_args__ = (
+        CheckConstraint("hours > 0 AND hours <= 24", name="hours"),
+        CheckConstraint("status IN ('logged', 'confirmed', 'edited', 'rejected')", name="status"),
+        Index("ix_hours_logs_app", "application_id"),
+    )
+
+
+class PosterRating(Base):
+    """Private: only admins see it. Repeated bad ratings put the poster up for review."""
+
+    __tablename__ = "poster_ratings"
+    application_id: Mapped[str] = mapped_column(ForeignKey("applications.id", ondelete="CASCADE"), primary_key=True)
+    org_id: Mapped[str] = mapped_column(ForeignKey("orgs.id"), nullable=False)
+    paid_on_time: Mapped[bool | None] = mapped_column(Boolean)  # None for unpaid projects
+    as_described: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    felt_safe: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    note: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = _now()
+    __table_args__ = (Index("ix_poster_ratings_org", "org_id"),)
+
+
+class Interview(Base):
+    """The Career Agent's application interview for a stipend/paid project (3-5 questions, one at a time)."""
+
+    __tablename__ = "interviews"
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    person_id: Mapped[str] = mapped_column(ForeignKey("people.id", ondelete="CASCADE"), nullable=False)
+    opportunity_id: Mapped[str] = mapped_column(ForeignKey("opportunities.id"), nullable=False)
+    questions: Mapped[list] = mapped_column(JSONB, nullable=False)  # [{id, text, recommended, why, kind}]
+    answers: Mapped[dict] = mapped_column(JSONB, server_default="{}", nullable=False)  # {question_id: answer}
+    status: Mapped[str] = mapped_column(String, server_default="open", nullable=False)
+    draft: Mapped[dict | None] = mapped_column(JSONB)  # truth-gated note, once all questions are answered
+    application_id: Mapped[str | None] = mapped_column(ForeignKey("applications.id"))
+    created_at: Mapped[datetime] = _now()
+    updated_at: Mapped[datetime] = _now()
+    __table_args__ = (
+        CheckConstraint("status IN ('open', 'drafted', 'applied', 'sent_to_parent', 'abandoned')", name="status"),
+        Index("ix_interviews_person", "person_id"),
+    )
+
+
 # --- events, ledger, credentials, models ------------------------------------------------
 
 
@@ -379,7 +457,10 @@ class CredentialRow(Base):
     status_ref: Mapped[str | None] = mapped_column(String)
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     ledger_seq: Mapped[int | None] = mapped_column(BigInteger)
+    assurance: Mapped[str | None] = mapped_column(String)  # domain.project.Assurance
+    confirmed_by_kind: Mapped[str | None] = mapped_column(String)  # PosterKind of the confirming poster
     created_at: Mapped[datetime] = _now()
+    __table_args__ = (CheckConstraint(f"assurance IS NULL OR {_in('assurance', Assurance)}", name="assurance"),)
 
 
 class ModelCardRow(Base):

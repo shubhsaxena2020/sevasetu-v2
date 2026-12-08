@@ -12,6 +12,7 @@ class OppType(StrEnum):
     freelance = "freelance"
     internship = "internship"
     job = "job"
+    project = "project"  # concept v3: the only type new listings use (docs/CONCEPT-PROJECTS.md)
 
 
 class Lane(StrEnum):

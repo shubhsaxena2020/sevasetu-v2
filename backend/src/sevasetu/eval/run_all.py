@@ -228,7 +228,7 @@ SKILLS = {
 ROLE = ["intern", "assistant", "volunteer", "associate", "trainee"]
 _TOK = __import__("re").compile(r"[a-z0-9+#]+")
 _STOP = {"and", "the", "for", "with", "work", "basics", "intern", "assistant", "volunteer", "associate", "trainee"}
-TYPES = list(OppType)
+TYPES = [t for t in OppType if t != OppType.project]  # the simulator models the original 7 types
 ORG_IDS = [f"org-sim-{i}" for i in range(14)]
 RELEVANT_AT = 0.15  # a posting counts as "relevant" if P(apply) x P(shortlist | apply) >= this (simulated truth)
 
