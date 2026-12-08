@@ -183,6 +183,7 @@ export function errText(e: unknown): string {
     const d = e.detail as { message?: string } | string | undefined;
     if (typeof d === "object" && d?.message) return d.message;
     if (typeof d === "string") return d;
+    if (Array.isArray(e.detail)) return (e.detail as { msg?: string }[]).map((x) => x.msg).filter(Boolean).join("; ") || e.message;
     return e.message;
   }
   return e instanceof Error ? e.message : "Something went wrong";

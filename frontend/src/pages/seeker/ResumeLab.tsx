@@ -172,7 +172,7 @@ function Result({ res, data }: { res: ParseResult; data: ArrayBuffer }) {
           <PdfView data={data} facts={res.facts} selected={selected} onPick={setSel} />
         </section>
 
-        <aside className="space-y-8">
+        <aside className="space-y-8 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:self-start lg:overflow-y-auto lg:pr-1">
           <section>
             <SectionTitle>Facts the agent found</SectionTitle>
             {res.facts.length === 0 ? (
@@ -324,7 +324,7 @@ function PdfView({ data, facts, selected, onPick }: { data: ArrayBuffer; facts: 
                     aria-label={f.value}
                     className={cx(
                       "absolute cursor-pointer rounded-sm transition-all",
-                      on ? "z-10 bg-accent/25 ring-2 ring-accent" : "border-b-2 border-accent/30 hover:bg-accent/10",
+                      on ? "z-10 bg-accent/30 shadow-[0_0_0_4px_rgba(11,107,95,0.18)] ring-2 ring-accent" : "border-b-2 border-accent/30 hover:bg-accent/10",
                     )}
                     style={{
                       left: `${(b.bbox[0] / b.page_width) * 100 - 0.5}%`,

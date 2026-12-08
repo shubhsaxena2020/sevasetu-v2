@@ -27,15 +27,17 @@ export default function Teen() {
   const me = useAsync(() => api.me(), [epoch]);
   const [link, setLink] = useState<StoredLink | null>(loadLink);
   const status = me.data?.consent?.status;
+  const mine = link && link.person === persona.sub ? link : null;
+  // /me answers 500 while a freshly requested consent has no evidence yet (backend bug, see report):
+  // we know the request went through, so keep showing the waiting state and keep trying
+  const stuck = !!me.error && !!mine;
 
   // while we wait, look again every few seconds so the page flips the moment the parent decides
   useEffect(() => {
-    if (status !== "pending") return;
+    if (status !== "pending" && status !== "approved" && !stuck) return;
     const t = setInterval(me.reload, 3000);
     return () => clearInterval(t);
-  }, [status, me.reload]);
-
-  const mine = link && link.person === persona.sub ? link : null;
+  }, [status, stuck, me.reload]);
 
   return (
     <>
@@ -43,7 +45,9 @@ export default function Teen() {
         title="Parent approval"
         lead="You are under 18, so a parent or guardian approves once. After that you have the same access as an adult. They can take it back any time."
       />
-      {me.error ? (
+      {stuck ? (
+        <Waiting link={mine} onNew={(l) => setLink(l)} age={null} personSub={persona.sub} dob={persona.dob} />
+      ) : me.error ? (
         <ErrorBox error={me.error} onRetry={me.reload} />
       ) : !me.data ? (
         <Spinner />
@@ -144,7 +148,7 @@ function Ask({ status, onSent, personSub, dob }: { status?: string; onSent: (l: 
   );
 }
 
-function Waiting({ link, onNew, age, personSub, dob }: { link: StoredLink | null; onNew: (l: StoredLink) => void; age: number; personSub: string; dob?: string }) {
+function Waiting({ link, onNew, age, personSub, dob }: { link: StoredLink | null; onNew: (l: StoredLink) => void; age: number | null; personSub: string; dob?: string }) {
   const [copied, setCopied] = useState(false);
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
@@ -158,7 +162,7 @@ function Waiting({ link, onNew, age, personSub, dob }: { link: StoredLink | null
             <h2 className="mt-1 text-2xl font-extrabold tracking-tight">Your account unlocks when a parent approves</h2>
           </div>
         </div>
-        <p className="mt-4 text-muted">You are {age}. This page checks every few seconds and will switch to approved on its own.</p>
+        <p className="mt-4 text-muted">{age != null && `You are ${age}. `}This page checks every few seconds and will switch to approved on its own.</p>
         {link ? (
           <div className="mt-6 rounded-xl bg-paper p-4">
             <p className="text-xs font-bold uppercase tracking-wider text-faint">Demo: email is not wired, so here is the one-time link</p>

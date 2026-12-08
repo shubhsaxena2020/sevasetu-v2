@@ -17,7 +17,7 @@ export interface Persona {
 
 export const PERSONAS: Persona[] = [
   { key: "aarti", label: "Aarti", caption: "Seeker, age 16", sub: "p-aarti", role: "person", dob: "2010-03-14" },
-  { key: "kabir", label: "Kabir", caption: "Seeker, age 17, waiting for parent", sub: "p-50505b5150e040d5be74c9904c2b5417", role: "person", dob: "2009-05-10" },
+  { key: "kabir", label: "Kabir", caption: "Seeker, age 17, needs parent approval", sub: "p-50505b5150e040d5be74c9904c2b5417", role: "person", dob: "2009-05-10" },
   { key: "poster", label: "Gomti Reading Circle", caption: "Poster of the freelance gig", sub: "poster-gomti", role: "poster", orgFromPosting: "demo-gig" },
   { key: "organiser", label: "Awadh Code Club", caption: "Organiser", sub: "organiser-awadh", role: "organiser", orgFromPosting: "demo-drive" },
 ];
