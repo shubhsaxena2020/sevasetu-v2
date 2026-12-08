@@ -52,7 +52,8 @@ class Answer(BaseModel):
 # ---- helpers -------------------------------------------------------------------------------
 
 def _has(text: str, skill: str) -> bool:
-    return re.search(rf"(?<![\w]){re.escape(skill.lower())}(?![\w])", text.lower()) is not None
+    sk, low = skill.lower(), text.lower()
+    return sk in low and re.search(rf"(?<![\w]){re.escape(sk)}(?![\w])", low) is not None
 
 
 def missing_skills(facts: list[Fact], opp: Opportunity) -> list[str]:
@@ -223,6 +224,9 @@ def naive_baseline(person_id: str, facts: list[Fact], opp: Opportunity, *, skill
     for text in lines:
         r = check_bullet(text, all_ids, by_id, person_id, vocab, set(org_vocab))
         flagged = [{"kind": v.kind, "token": v.token} for v in r.violations]
+        for v in flagged:  # name a skill the way the posting does ("JavaScript", not "javascript")
+            if v["kind"] == "skill":
+                v["token"] = canon.get(v["token"].lower(), v["token"])
         out.append({"text": text, "fact_ids": all_ids, "flagged": not r.ok, "violations": flagged})
         for v in flagged:  # only real skills: the posting's own, or ones the skill taxonomy recognises
             k = v["token"].lower()
