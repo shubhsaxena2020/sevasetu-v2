@@ -13,3 +13,4 @@ data/cache/
 *.dump
 .worktrees/
 .claude/
+eval_out/
