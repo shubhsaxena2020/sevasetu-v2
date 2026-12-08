@@ -143,6 +143,54 @@ export interface TeamsResult {
   status: string;
 }
 
+/* ---------- analytics ---------- */
+
+export interface SkillGap {
+  skill: string;
+  unlocks: number;
+  unlocks_alone: number;
+  by_type: Record<string, number>;
+  pay_n: number;
+  median_pay_inr_month: number | null;
+  median_pay_delta_inr_month: number | null;
+  examples: string[];
+  learn_it: EarnOption[];
+}
+export interface SkillGaps {
+  label: string;
+  person_id: string;
+  min_n: number;
+  method: string;
+  eligible_postings: number;
+  reachable_now: number;
+  one_or_two_skills_away: number;
+  reachable_pay_n: number;
+  reachable_median_pay_inr_month: number | null;
+  total_unlocked: number;
+  skills: SkillGap[];
+}
+export interface CoverageRow {
+  area: string;
+  seekers: number;
+  opportunities: number;
+  opps_per_100_seekers: number;
+  flag: "gap" | "ok";
+}
+export interface Coverage {
+  label: string;
+  rows: CoverageRow[];
+  min_people: number;
+  gap_below: number;
+  gaps: number;
+  areas_total: number;
+  areas_shown: number;
+  areas_suppressed: number;
+  seekers_total: number;
+  seekers_in_suppressed_areas: number;
+  remote_opportunities: number;
+  unplaced_onsite_opportunities: number;
+}
+
 export const apiX = {
   tailor: (opportunity_id: string) => req<TailorResult>("POST", "/tailor", { opportunity_id }),
   tailorApplication: (appId: string) => req<TailorResult>("POST", `/applications/${encodeURIComponent(appId)}/tailor`),
@@ -176,6 +224,9 @@ export const apiX = {
     req<TeamsResult>("POST", "/teams/form", { opportunity_id, member_ids, organiser_led }),
   repairTeams: (opportunity_id: string, member_ids: string[], teams: string[][], leaving_id: string, organiser_led: boolean) =>
     req<TeamsResult>("POST", "/teams/repair", { opportunity_id, member_ids, teams, leaving_id, organiser_led }),
+
+  skillGaps: () => req<SkillGaps>("GET", "/me/skill-gaps"),
+  coverage: () => req<Coverage>("GET", "/analytics/coverage"),
 };
 
 /** A friendly line for an API error, preferring the server's own message. */

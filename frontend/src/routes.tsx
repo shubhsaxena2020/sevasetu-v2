@@ -1,7 +1,7 @@
 // The route + nav registry. To add a page: create it under src/pages/<area>/, add ONE entry below.
 // `stub: true` shows a "soon" tag in the sidebar. Other agents replace the stub element in place.
 import type { LucideIcon } from "lucide-react";
-import { Compass, Bot, SlidersHorizontal, ClipboardList, BadgeCheck, Users, FlaskConical, ShieldCheck, FileCheck2, ShieldAlert, ScanSearch, UserCheck, UsersRound } from "lucide-react";
+import { Compass, Bot, SlidersHorizontal, ClipboardList, BadgeCheck, Users, FlaskConical, ShieldCheck, FileCheck2, ShieldAlert, ScanSearch, UserCheck, UsersRound, TrendingUp, MapPinned } from "lucide-react";
 import type { ReactNode } from "react";
 import type { Role } from "./lib/api";
 import Feed from "./pages/seeker/Feed";
@@ -18,6 +18,8 @@ import Trap from "./pages/seeker/Trap";
 import ResumeLab from "./pages/seeker/ResumeLab";
 import Teen from "./pages/seeker/Teen";
 import TeamAgent from "./pages/organiser/TeamAgent";
+import SkillGaps from "./pages/seeker/SkillGaps";
+import Coverage from "./pages/ops/Coverage";
 
 export type NavGroup = "Seeker" | "Poster" | "Platform";
 export const NAV_GROUPS: NavGroup[] = ["Seeker", "Poster", "Platform"];
@@ -43,6 +45,7 @@ export const ROUTES: AppRoute[] = [
   { path: "/applications", label: "Applications", icon: ClipboardList, group: "Seeker", roles: ["person"], element: <Applications /> },
   { path: "/applications/:id/coach", label: "Why not selected?", icon: ClipboardList, group: "Seeker", roles: ["person"], nav: false, element: <Coach /> },
   { path: "/passport", label: "Passport", icon: BadgeCheck, group: "Seeker", roles: ["person"], element: <Passport /> },
+  { path: "/skill-gaps", label: "Skill gaps", icon: TrendingUp, group: "Seeker", roles: ["person"], element: <SkillGaps /> },
   { path: "/tailor", label: "Tailor", icon: FileCheck2, group: "Seeker", roles: ["person"], element: <Tailor /> },
   { path: "/tailor/:oppId", label: "Tailor", icon: FileCheck2, group: "Seeker", roles: ["person"], nav: false, element: <Tailor /> },
   { path: "/applications/:id/tailor", label: "Tailor", icon: FileCheck2, group: "Seeker", roles: ["person"], nav: false, element: <Tailor /> },
@@ -53,6 +56,7 @@ export const ROUTES: AppRoute[] = [
   // ---- extension points (stubs, built later) ----
   { path: "/poster", label: "Poster console", icon: Users, group: "Poster", roles: ["poster", "organiser"], element: <PosterConsole /> },
   { path: "/gate", label: "Gate Room", icon: FlaskConical, group: "Platform", roles: ["admin"], element: <GateRoom /> },
+  { path: "/coverage", label: "Coverage gaps", icon: MapPinned, group: "Platform", roles: ["organiser", "admin"], element: <Coverage /> },
   { path: "/proof", label: "Proof ledger", icon: ShieldCheck, group: "Platform", roles: ["organiser", "admin"], element: <Proof /> },
 ];
 
