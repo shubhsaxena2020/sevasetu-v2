@@ -353,7 +353,7 @@ def _convert_demo(db, now: datetime) -> list[str]:
 
     conv(demo.GIG, "stipend", 3000.0, "education", "remote", sched(11, 14, 5, "weekends"))
     conv(DRIVE, "unpaid", None, "education", "onsite", sched(-21, 35, 6, "weekends"),
-         team={"min": 3, "max": 4, "roles": ["Mentor", "Curriculum writer", "Coordinator"]}, min_age=15)
+         team={"min": 3, "max": 4, "roles": ["Mentor", "Designer", "Coordinator"]}, min_age=15)
     conv("demo-hack", "unpaid", None, "community", "onsite", sched(9, 2, 8, "weekends"), title="Lucknow Youth Civic-Tech Build Weekend",
          description_md="Teams of 2 to 4 build small apps for local problems: water, waste, transport. Mentors and food provided. In person in Lucknow. Unpaid volunteering; you get a certificate and a confirmed hours record.")
     conv("demo-react", "stipend", 6000.0, "digital_inclusion", "remote", sched(14, 28, 10, "any"),
@@ -446,7 +446,7 @@ def _pool(db, today: date, adults: bool, n: int, skip: set, hindi: bool = True) 
     return out
 
 
-ROLE_FACTS = [[("teach", "Teaching"), ("scratch", "Scratch")], [("write", "Content writing"), ("story", "Storytelling")],
+ROLE_FACTS = [[("teach", "Teaching"), ("scratch", "Scratch")], [("design", "Graphic design"), ("poster", "Poster design")],
               [("coord", "Team coordination"), ("event", "Event planning")]]
 
 
