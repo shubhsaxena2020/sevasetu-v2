@@ -23,7 +23,13 @@ export class ApiError extends Error {
   }
 }
 
-export async function req<T>(method: string, path: string, body?: unknown): Promise<T> {
+// Set by the session: fetches a fresh demo token. Used once when the API rejects ours (e.g. it restarted).
+let reauth: (() => Promise<string>) | null = null;
+export const setReauth = (f: (() => Promise<string>) | null) => {
+  reauth = f;
+};
+
+export async function req<T>(method: string, path: string, body?: unknown, retried = false): Promise<T> {
   const res = await fetch(BASE + path, {
     method,
     headers: {
@@ -34,6 +40,10 @@ export async function req<T>(method: string, path: string, body?: unknown): Prom
   });
   const text = await res.text();
   const data = text ? safeJson(text) : null;
+  if (res.status === 401 && token && reauth && !retried) {
+    token = await reauth();
+    return req<T>(method, path, body, true);
+  }
   if (!res.ok) throw new ApiError(res.status, (data as { detail?: unknown } | null)?.detail ?? data ?? res.statusText);
   return data as T;
 }

@@ -46,8 +46,7 @@ def infer_roles(facts: list[tuple[str, str]]) -> frozenset[str]:
             strength = sum(fw.get(f, 0.0) for f in fams) / len(fams)
             score[role] += w * strength
     ranked = sorted((r for r in score if score[r] >= ROLE_MIN_SCORE), key=lambda r: (-score[r], r))
-    top = score[ranked[0]] if ranked else 0
-    return frozenset(r for r in ranked[:MAX_ROLES] if score[r] >= top / 2)
+    return frozenset(ranked[:MAX_ROLES])
 
 
 class TeamsIn(BaseModel):

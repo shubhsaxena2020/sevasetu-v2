@@ -4,6 +4,10 @@ _root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 _pw="$(grep -E '^POSTGRES_PASSWORD=' "$_root/infra/.env" | cut -d= -f2-)"
 export DATABASE_URL="postgresql+psycopg://sevasetu:${_pw}@127.0.0.1:5432/sevasetu"
 export TEST_DATABASE_URL="postgresql+psycopg://sevasetu:${_pw}@127.0.0.1:5432/sevasetu_test"
+# Stable token-signing key so a restarted API keeps accepting the browser's sign-in (git-ignored, never echoed).
+_sec="$(grep -E '^SEVASETU_SECRET=' "$_root/infra/.env" | cut -d= -f2-)"
+[ -n "$_sec" ] && export SEVASETU_SECRET="$_sec"
+unset _sec
 export SEVASETU_NOW="2026-12-09T10:00:00+05:30"
 export LLM_MODE="${LLM_MODE:-replay}"
 unset _pw _root

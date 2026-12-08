@@ -29,3 +29,10 @@ def test_a_developer_with_projects_gets_developer_and_at_most_one_more():
 
 def test_weak_adjacent_evidence_is_not_enough():
     assert infer_roles(F((None, "Microsoft Excel"))) == frozenset()
+
+
+def test_a_clear_second_role_is_kept_even_when_the_first_is_much_stronger():
+    # A strong organiser who also lists public speaking must still count as a presenter, or adult teams lose a role.
+    facts = [("skill", "Event organization"), ("skill", "Schedule planning"), ("skill", "Project management"),
+             ("skill", "Public speaking")]
+    assert {"organiser", "presenter"} <= infer_roles(facts)

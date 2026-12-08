@@ -1,7 +1,7 @@
 // Demo persona switcher: each persona is a demo-token login. Poster/organiser org ids are looked
 // up from the seeded postings so nothing is hard-coded to a generated hash.
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { api, setToken, type Role } from "./api";
+import { api, setReauth, setToken, type Role } from "./api";
 
 export interface Persona {
   key: string;
@@ -68,6 +68,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       }
       if (!live) return;
       setToken(token);
+      setReauth(async () => (await api.demoToken(persona.sub, persona.role, org)).token);
       setOrgId(org);
       setEpoch((e) => e + 1);
       setReady(true);
