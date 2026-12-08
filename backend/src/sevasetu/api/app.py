@@ -10,7 +10,7 @@ from sevasetu.db.base import make_session
 from sevasetu.domain.application import IllegalTransition
 from sevasetu.llm import LLM
 
-from .routes import applications, consent, opportunities, postings, profiles, proof, tools
+from .routes import applications, consent, opportunities, postings, profiles, proof, tailor, tools
 
 
 def create_app(url: str | None = None, llm: LLM | None = None) -> FastAPI:
@@ -30,7 +30,7 @@ def create_app(url: str | None = None, llm: LLM | None = None) -> FastAPI:
     async def illegal(_: Request, e: IllegalTransition):
         return JSONResponse(status_code=409, content={"detail": {"error": "illegal_transition", "message": str(e)}})
 
-    for r in (opportunities, profiles, consent, applications, postings, proof, tools):
+    for r in (opportunities, profiles, consent, applications, postings, proof, tailor, tools):
         app.include_router(r.router)
     return app
 
