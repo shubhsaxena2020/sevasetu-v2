@@ -104,6 +104,16 @@ def test_trap_verdict_lists_only_real_skills_deduped_case_insensitively():
     assert "experience" not in t["verdict"]
 
 
+def test_trap_violations_use_the_postings_own_skill_casing():
+    vocab = VOCAB | {"css", "javascript", "react"}
+    t = tailor.trap(None, demo.AARTI, AARTI, POSTINGS["demo-react"], skill_vocab=vocab, org_vocab=ORGS,
+                    catalog=list(POSTINGS.values()), age=16)
+    named = {v["token"] for b in t["naive"]["bullets"] for v in b["violations"] if v["kind"] == "skill"}
+    canon = {s.lower(): s for s in POSTINGS["demo-react"].skills}
+    assert {"React", "JavaScript", "CSS"} <= named
+    assert all(canon.get(n.lower(), n) == n for n in named)
+
+
 def test_other_peoples_facts_cannot_be_cited():
     stranger = Fact(id="f-x", person_id="someone-else", kind=FactKind.skill, value="React",
                     source=FactSource.document)

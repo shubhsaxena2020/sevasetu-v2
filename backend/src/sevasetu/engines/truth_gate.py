@@ -84,7 +84,9 @@ def check_bullet(
 
     t_lower = text.lower()
     for sk in skill_vocab:
-        if re.search(rf"(?<![\w]){re.escape(sk.lower())}(?![\w])", t_lower) and sk.lower() not in s_lower:
+        skl = sk.lower()
+        # substring test first: compiling a regex per vocabulary entry per bullet is the cost, not the match
+        if skl in t_lower and skl not in s_lower and re.search(rf"(?<![\w]){re.escape(skl)}(?![\w])", t_lower):
             v.append(Violation("skill", sk))
     for org in org_vocab:
         if org.lower() in t_lower and org.lower() not in s_lower:
