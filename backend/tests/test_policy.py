@@ -21,7 +21,7 @@ def mandate(**kw):
 
 def opp(i, org="org1", type_=OppType.internship, lane=Lane.native, trust=1.0, min_age=15, **kw):
     mode = ApplyMode.native if lane is Lane.native else ApplyMode.external
-    return Opportunity(id=i, type=type_, lane=lane, source=Source(id="s"), title=f"t{i}",
+    return Opportunity(id=i, type=type_, lane=lane, source=Source(id="s"), title=kw.pop("title", f"t{i}"),
                        org=Org(id=org, name=org), apply=Apply(mode=mode), trust=Trust(score=trust),
                        min_age=min_age, skills=kw.pop("skills", []), **kw)
 
@@ -97,3 +97,12 @@ def test_run_digest_respects_caps_and_explains_every_skip():
     assert all(r for r in reasons.values())
     total = sum(len(digest[k]) for k in ("applied", "needs_approval", "ready_pack", "skipped"))
     assert total == len(cands)
+
+
+def test_near_duplicate_postings_pick_only_the_best():
+    a, b = opp("s1", org="o1", title="Design Sprint #1"), opp("s2", org="o2", title="Design Sprint #2")
+    other = opp("s3", org="o3", title="Something else")
+    cands = [cand(a, p=0.6), cand(b, p=0.5), cand(other, p=0.4)]
+    digest = run(adult, None, mandate(), cands, Counters(), TODAY, NOW)
+    assert {d.opp_id for d in digest["applied"]} == {"s1", "s3"}
+    assert [(d.opp_id, d.reason) for d in digest["skipped"]] == [("s2", "similar_to_one_already_chosen")]
