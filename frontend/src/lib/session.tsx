@@ -53,9 +53,19 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setReady(false);
     setError(null);
     (async () => {
+      // The API can still be starting when the page first loads: retry sign-in for ~15 s before showing an error.
       let org: string | null = null;
-      if (persona.orgFromPosting) org = (await api.opportunity(persona.orgFromPosting)).org.id;
-      const { token } = await api.demoToken(persona.sub, persona.role, org);
+      let token = "";
+      for (let attempt = 0; ; attempt++) {
+        try {
+          if (persona.orgFromPosting) org = (await api.opportunity(persona.orgFromPosting)).org.id;
+          token = (await api.demoToken(persona.sub, persona.role, org)).token;
+          break;
+        } catch (e) {
+          if (!live || attempt >= 14) throw e;
+          await new Promise((r) => setTimeout(r, 1000));
+        }
+      }
       if (!live) return;
       setToken(token);
       setOrgId(org);

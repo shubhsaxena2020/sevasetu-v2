@@ -163,7 +163,7 @@ function PickRow({ p, tone, approvable, external }: { p: Pick; tone: "accent" | 
         <span title="Expected value: chance of a response times what it is worth" className="text-muted">
           EV <b className="text-ink">{p.ev.toFixed(2)}</b>
         </span>
-        <Badge tone={tone}>{p.reason === "ok" ? "applied" : p.reason.startsWith("cap_") ? "cap" : p.reason === "duplicate" ? "duplicate" : p.reason === "age_18_plus" ? "18+" : external ? "yours to submit" : "skipped"}</Badge>
+        <Badge tone={tone}>{p.reason === "ok" ? "applied" : p.reason.startsWith("cap_") ? "cap" : p.reason === "duplicate" ? "duplicate" : p.reason === "age_18_plus" ? "18+" : external ? "yours to submit" : approvable ? "needs approval" : "skipped"}</Badge>
       </div>
       {approvable &&
         (done ? (
@@ -310,7 +310,7 @@ function StepRow({ s }: { s: AgentStep }) {
         {Object.entries(s.detail).map(([key, v]) => (
           <div key={key} className="flex gap-2">
             <dt className="shrink-0 font-semibold text-ink">{key.replace(/_/g, " ")}</dt>
-            <dd className="min-w-0 break-words">{Array.isArray(v) ? v.join(", ") : v && typeof v === "object" ? Object.entries(v).map(([a, b]) => `${a} ${String(b)}`).join(", ") : String(v)}</dd>
+            <dd className="min-w-0 break-words">{Array.isArray(v) ? (v.length > 3 ? `${v.slice(0, 3).join(", ")} and ${v.length - 3} more` : v.join(", ")) : v && typeof v === "object" ? Object.entries(v).map(([a, b]) => `${a} ${String(b)}`).join(", ") : String(v)}</dd>
           </div>
         ))}
       </dl>

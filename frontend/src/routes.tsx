@@ -46,8 +46,8 @@ export const ROUTES: AppRoute[] = [
   { path: "/tailor", label: "Tailor", icon: FileCheck2, group: "Seeker", roles: ["person"], element: <Tailor /> },
   { path: "/tailor/:oppId", label: "Tailor", icon: FileCheck2, group: "Seeker", roles: ["person"], nav: false, element: <Tailor /> },
   { path: "/applications/:id/tailor", label: "Tailor", icon: FileCheck2, group: "Seeker", roles: ["person"], nav: false, element: <Tailor /> },
-  { path: "/trap", label: "The trap", icon: ShieldAlert, group: "Seeker", element: <Trap /> },
-  { path: "/resume-lab", label: "Try your resume", icon: ScanSearch, group: "Seeker", element: <ResumeLab /> },
+  { path: "/trap", label: "The trap", icon: ShieldAlert, group: "Seeker", roles: ["person"], element: <Trap /> },
+  { path: "/resume-lab", label: "Try your resume", icon: ScanSearch, group: "Seeker", roles: ["person"], element: <ResumeLab /> },
   { path: "/parent-approval", label: "Parent approval", icon: UserCheck, group: "Seeker", roles: ["person"], element: <Teen /> },
   { path: "/teams", label: "Team Agent", icon: UsersRound, group: "Poster", roles: ["organiser"], element: <TeamAgent /> },
   // ---- extension points (stubs, built later) ----

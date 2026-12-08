@@ -77,13 +77,15 @@ def report(db: Session, app_row: m.Application) -> dict:
                              "ci_after": after["ci"]})
     recourse.sort(key=lambda r: (-r["lift"], r["fact_id"]))
     open_gaps = [g for g in current["gaps"] if not g.startswith("unverified")]
+    label = {c.id: c.text for c in rubric.criteria}
     return {
         "available": True, "rubric_version": rubric.version,
         "current": current, "ranked": (lambda r: r.model_dump(mode="json") if r else None)(latest_result(db, app_row.id)),
         "not_scored": rubric.disallowed,
         "winning_profile": winning_profile(db, rubric),
         "recourse": recourse[:5],
-        "advice": [f"Criterion '{g.split(':', 1)[1]}' is {g.split(':', 1)[0].replace('_', ' ')}: "
+        "advice": [f"'{label.get(g.split(':', 1)[1], g.split(':', 1)[1])}' is "
+                   f"{'only partly met' if g.startswith('partial') else g.split(':', 1)[0].replace('_', ' ')}: "
                    "add evidence of the kind the rubric accepts." for g in open_gaps],
         "note": "Estimates from the same ranker, re-run on a copy of your application. Not a guarantee.",
     }

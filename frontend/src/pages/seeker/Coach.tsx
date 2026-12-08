@@ -185,7 +185,7 @@ function KGate({ p }: { p: CoachReport["winning_profile"] }) {
       <Users className="mt-0.5 size-5 shrink-0" />
       <div className="text-sm">
         <p className="font-extrabold">
-          k = {p.k}: {agg ? "aggregate shown" : "synthetic profile shown"}
+          {agg ? `Group view of ${p.k} shortlisted people` : "Example profile built from the rubric"}
         </p>
         <p className="mt-0.5 font-medium">
           {agg
