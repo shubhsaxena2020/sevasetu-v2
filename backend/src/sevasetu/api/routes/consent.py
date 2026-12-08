@@ -16,7 +16,7 @@ from datetime import timedelta
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Request
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 
 from sevasetu import clock
@@ -46,7 +46,8 @@ def _hash(token: str) -> str:
 
 
 class RequestIn(BaseModel):
-    parent_email: EmailStr
+    # EmailStr rejects reserved TLDs (.test) that the demo data uses; a syntactic check is enough here.
+    parent_email: str = Field(max_length=254, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s.]+$")
 
 
 @router.post("", status_code=201)
@@ -61,7 +62,7 @@ def request_consent(body: RequestIn, db: DB, caller: Caller) -> dict:
     token = secrets.token_urlsafe(32)
     c = m.Consent(id=f"consent-{uuid.uuid4().hex[:12]}", teen_id=p.id, status="pending", requested_at=clock.now(),
                   link_token_hash=_hash(token), link_expires_at=clock.now() + LINK_TTL,
-                  evidence={"parent_email": str(body.parent_email)})
+                  evidence={"parent_email": body.parent_email})
     db.add(c)
     log_event(db, "applicant", "consent.requested", c.id, p)
     db.commit()
